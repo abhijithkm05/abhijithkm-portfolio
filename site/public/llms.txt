@@ -1,19 +1,26 @@
-# Abhijith K M - Full-Stack & Applied AI Software Engineer
+# Abhijith K M
 
-> Location: Tumakuru, India
-> GitHub: https://github.com/abhijithkm05
-> LinkedIn: https://www.linkedin.com/in/abhijithkm05/
-> Target Roles: Full-Stack Engineer (AI-Integrated), Applied AI Engineer, Product Engineer
+> Full-Stack and Applied AI Software Engineer based in Tumakuru, India. Ex-Infosys Systems Engineer (Oct 2021 to Jun 2024) and B.E. Electronics and Instrumentation graduate (8.84 CGPA, SIT Tumakuru) with six shipped production software and AI systems.
 
-## Core Shipped Systems
-- ShadowList (https://shadowlist.app): Offline-first task planner and micro-journal (React 19, TypeScript, Express BFF, Neon PostgreSQL, Gemini SSE, VAPID Web Push, Android TWA v2.6.0, 100% first-party cookieless Postgres analytics).
-- ShadowDrive Local Vault (https://shadowdrive-vault.vercel.app) & ShadowDrive Web Vault (https://shadowdrive-mobile.vercel.app): Two-generation zero-knowledge multi-cloud storage system (V1: 20 cloud accounts / 255 GB serverless PWA; V2: 14,511 LOC Rust + Tauri desktop vault with 4 MiB AES-256-GCM shards, Argon2id 169-byte two-slot VaultHeader, SQLCipher WAL, offline Ed25519 licensing).
-- AI Editor Studio: Local-first deterministic 1080x1920 @ 30fps motion-graphics video engine on a 4 GB RTX 3050 (Python, FastAPI, HyperFrames, GSAP, Three.js, FFmpeg -14 LUFS, OmniVoice/Kokoro-82M, faster-whisper, 6-gate automated QC, 119+ pytest tests).
-- Gov Exam Scraper: Rs. 0/month serverless Python pipeline on GitHub Actions tracking 25 Indian government recruitment portals and 17 applied exams with Playwright fallback, Google News RSS WAF bypass, Notion dual-DB SHA-256 sync, and 5-milestone anti-spam alerting.
-- Clipper (LiveStreamToShorts + ContentRewards-Studio): Decoupled automated short-form clipping and cloud publishing engine (26 Python modules, Twitch IRC/YT chat spikes, Gemini 360p 2fps multimodal, FFmpeg NVENC, GitHub Actions 3x/day publishing, SHA-256 upload idempotency).
+## Canonical Endpoints
+- Portfolio: https://abhijithkm.com/
+- Complete Engineering Dossier (LLM Grounding): https://abhijithkm.com/llms-full.txt
+- GitHub Profile: https://github.com/abhijithkm05
+- LinkedIn Profile: https://www.linkedin.com/in/abhijithkm05/
 
-## Corporate Experience
-- Infosys Limited | Systems Engineer (Oct 2021 to Jun 2024): Enterprise application support, production uptime, SQL CRUD and data validation, GitHub patch integration, and technical documentation.
+## Target Roles
+- Full-Stack Engineer (AI-Integrated)
+- Applied AI Engineer
+- Product Engineer
 
-## Education
-- B.E., Electronics & Instrumentation Engineering, Siddaganga Institute of Technology (SIT), Tumakuru (2017 to 2021, 8.84 CGPA).
+## Live Shipped Systems
+- [ShadowList](https://shadowlist.app): Offline-first personal execution workbench (React 19, TypeScript, Express BFF, Neon PostgreSQL, Gemini SSE, VAPID Web Push, Android TWA v2.6.0, 100% first-party cookieless analytics).
+- [ShadowDrive Local Vault (V2)](https://shadowdrive-vault.vercel.app): Local-first Windows desktop encrypted cloud RAID in Rust and Tauri (14,511 LOC Rust, 4 MiB AES-256-GCM shards, 169-byte two-slot Argon2id VaultHeader, SQLCipher WAL, offline Ed25519 licensing).
+- [ShadowDrive Web Vault (V1)](https://shadowdrive-mobile.vercel.app): Zero-knowledge serverless PWA unifying 20 free cloud storage accounts (255 GB pool) on Vercel and Upstash Redis KV.
+- AI Editor Studio: Deterministic local 1080x1920 30fps motion-graphics video engine on 4 GB RTX 3050 (Python, FastAPI, HyperFrames, GSAP, Three.js, FFmpeg -14 LUFS, faster-whisper, 6 automated QC gates, 119+ pytest tests).
+- Gov Exam Scraper: Rs. 0/month GitHub Actions Python pipeline tracking 25 Indian government recruitment portals and 17 personal applied exams with Playwright fallback, Google News RSS WAF bypass, and Notion SHA-256 sync.
+- Clipper: Decoupled 26-module Python automated stream clipping and cloud publishing system with Gemini multimodal grounding, FFmpeg NVENC, YouTube Data API v3, Meta Graph API, and SHA-256 upload idempotency.
+
+## Corporate Experience and Education
+- Infosys Limited | Systems Engineer (Oct 2021 to Jun 2024): Enterprise application support, production uptime, SQL CRUD and validation workflows, GitHub patch integration, and technical documentation.
+- Siddaganga Institute of Technology (SIT), Tumakuru (2017 to 2021): B.E., Electronics and Instrumentation Engineering (8.84 CGPA).

@@ -1,0 +1,76 @@
+# Abhijith K M - Complete Engineering Dossier (llms-full.txt)
+
+> Canonical URL: https://abhijithkm.com/
+> Summary Index: https://abhijithkm.com/llms.txt
+> Location: Tumakuru, Karnataka, India
+> GitHub: https://github.com/abhijithkm05
+> LinkedIn: https://www.linkedin.com/in/abhijithkm05/
+> Last Updated: 2026-12-26
+
+## 1. Identity and Positioning
+
+Abhijith K M is a Full-Stack and Applied AI Software Engineer targeting Full-Stack Engineer (AI-Integrated), Applied AI Engineer, and Product Engineer roles. He combines an enterprise engineering foundation at Infosys Limited (Systems Engineer, Oct 2021 to Jun 2024) with six end-to-end production software and AI systems shipped independently across TypeScript, React 19, Node.js, Python, PostgreSQL, and Rust.
+
+## 2. Shipped Production Systems
+
+### 01. ShadowList (Live Web PWA + Android TWA)
+- Live URL: https://shadowlist.app
+- Category: Full-Stack SaaS and Applied AI
+- Summary: Offline-first personal execution workbench built around energy-based planning (Energy Dial and 1-click Low-Battery Rescue), browser-local .ics calendar import (zero OAuth), background lock-screen Web Push reminders, and a context-grounded Gemini AI coach.
+- Stack: React 19, TypeScript, Vite, Tailwind CSS, Express.js BFF (Node.js), Neon PostgreSQL, Gemini API (SSE streaming), native node:crypto auth (scrypt, HMAC, jti, tokenVersion), VAPID Web Push, Dodo Payments, Cloudflare DNS/Email, Render, Android TWA (com.shadowlist.app, v2.6.0, 1.29 MB APK).
+- Verified Proof: 123 commits on main, 44 Express API endpoints, 12 PostgreSQL tables, 84+ automated tests, 100% first-party cookieless Postgres analytics and retention SQL (0 third-party trackers), 4-pass security audit (F-01 through F-08), 18 ADRs.
+- Key Architectural Trade-Offs: Single-process Express BFF + React SPA monolith for zero CORS preflight and server-side Gemini key isolation; Network-First HTML in sw.js v12/v13 eliminating post-deploy stale chunk white screens; PWA + 1.29 MB TWA for instant web hotfixes.
+
+### 02. ShadowDrive (V1 Web Vault -> V2 Local Vault)
+- Live URLs: https://shadowdrive-vault.vercel.app (V2 Desktop Release), https://shadowdrive-mobile.vercel.app (V1 Web Vault)
+- Category: Systems Engineering and Cryptography
+- Summary: Two-generation zero-knowledge multi-cloud storage system. V1 unified 20 free cloud accounts (14 Google Drive, 5 OneDrive, 1 MEGA = 255 GB pool) in a serverless Vercel PWA with in-RAM AES-256-GCM catalog decryption and Upstash Redis KV token rotation. V2 evolved the architecture into a local-first Windows desktop Personal Cloud RAID in Rust and Tauri that stripes 4 MiB AES-256-GCM encrypted shards across Google Drives with $0 central storage cost.
+- Stack (V2): Rust (14,511 LOC across 18 modules), Tauri v2, zero-build Vanilla HTML/CSS/JS (1,831 LOC, 37 IPC commands), 169-byte two-slot VaultHeader (bounded Argon2id 64 MiB to 1 GiB + Crockford Base32 recovery key), 4-table SQLCipher database with WAL (write_ahead_chunks) and orphan GC (orphaned_chunks), strict Google drive.file OAuth scope with WindowsKeyringStore, Vercel serverless billing (Dodo Payments MoR, raw-body HMAC-SHA256 with 300s replay guard, ring PKCS#8 v2 to Node v1 DER Ed25519 SD1 signer, Resend).
+- Verified Proof: V1 20/20 active remotes (255 GB pool), 30+ ADRs. V2 Windows NSIS installer, verified end-to-end checkout and offline Ed25519 activation, 7/7 offline crypto and crash-recovery tests via hexagonal traits, 15 ADRs, 0 secrets scan.
+
+### 03. AI Editor Studio
+- Category: Applied AI and Deterministic Media Pipeline
+- Summary: Local-first code-driven vertical video production engine (1080x1920 at 30fps) running on a single 4 GB VRAM RTX 3050 laptop GPU, compiling scripts into deterministic HTML, GSAP, and Three.js motion graphics synced to millisecond speech timestamps.
+- Stack: Python 3.14, FastAPI, Node.js, HyperFrames, GSAP (paused tl.seek(t)), Three.js, FFmpeg (2-pass linear -14 LUFS loudnorm), OmniVoice CUDA / Apache-2.0 Kokoro-82M TTS, faster-whisper (FFmpeg 16 kHz PCM to NumPy bridge), pytest.
+- Verified Proof: 59+ ADRs, 119+ passing pytest tests, 41 rendered MP4 outputs, 6 blocking automated QC gates (verify_render.py, activity_curve, typography_lint, audio loudness checks).
+
+### 04. Gov Exam Scraper
+- Category: Serverless Automation and Applied AI Judgment
+- Summary: Rs. 0/month automated Python pipeline running daily at 7:47 AM IST on GitHub Actions that tracks 25 Indian government recruitment portals silently into Notion while monitoring 17 personally applied exams and firing deduplicated milestone alerts to Telegram and Discord.
+- Stack: Python 3.11, GitHub Actions (cron 17 2 * * *), ThreadPoolExecutor(5), requests, Playwright headless Chromium fallback, BeautifulSoup _extract_from_dom() (0 LLM tokens after pivoting from rate-limited Groq scraping), Google News India RSS (Akamai WAF bypass for sbi.co.in), Notion dual-DB REST API, Telegram Bot, Discord Webhook, Pydantic v2, pytest.
+- Verified Proof: 25 portals + 17 applied exams at Rs. 0/month, 3-layer deduplication (SHA-256 + full Notion cursor pagination + 5-milestone cache), 9+ offline pytest tests.
+
+### 05. Clipper (LiveStreamToShorts and ContentRewards-Studio)
+- Category: Event-Driven Media Automation
+- Summary: Two decoupled Python/Node systems that ingest live Twitch/YouTube streams or VODs, detect hype spikes via rolling-median chat bursts and Gemini 360p 2fps multimodal grounding, render GPU-accelerated 9:16 captions, and auto-publish 3x/day via GitHub Actions with a 48-hour analytics feedback loop.
+- Stack: Python (26 modules), Streamlink MPEG-TS, yt-dlp, Gemini multimodal, faster-whisper, FFmpeg h264_nvenc, Remotion, YouTube Data API v3, Meta Graph API, GitHub Actions, Telegram alerts.
+- Verified Proof: 59 Git commits, 25,307 total views across 68 automated videos, SHA-256 publisher idempotency guard (exit code 3).
+
+## 3. Corporate Experience
+
+### Infosys Limited - Systems Engineer (October 2021 to June 2024)
+- Worked in enterprise application support, maintaining system uptime and providing operational technical support.
+- Managed database workflows using SQL to perform CRUD operations, data validation, and backend record maintenance.
+- Integrated code modifications and patches using GitHub to resolve system tickets and satisfy functional requirements.
+- Drafted and updated technical documentation, operational workflows, and system support logs.
+
+## 4. Transition Bridge (June 2024 to 2026)
+
+Dedicated post-Infosys period to government competitive exam preparation while systematically upskilling in AI-integrated software engineering. Applied engineering directly to personal bottlenecks, starting with Gov Exam Scraper in Python and Playwright before scaling into full-stack SaaS, local-first Rust cryptography, and deterministic video rendering systems.
+
+## 5. Education
+
+- B.E., Electronics and Instrumentation Engineering (2017 to 2021): Siddaganga Institute of Technology (SIT), Tumakuru (affiliated to VTU, Belagavi), 8.84 CGPA. Academic projects: Tomato Harvesting Using Robotic Vision (Raspberry Pi 4B, Arduino Nano, computer vision), Crop Predictor (LogisticRegression ML on Raspberry Pi + DHT11 + Firebase + Android), and UniCard (RFID + Raspberry Pi + Android).
+- II PUC (2017): 89.6%, PCMB, Karnataka State Board.
+- SSLC (2015): 95.2%, Karnataka State Board (English Medium).
+
+## 6. Verified Certifications
+
+- AI Agents for Beginners (Dec 2026, ID: 11196833)
+- Understanding Agentic AI, Digital Workforce Services Plc (Nov 2026, ID: 6afc04382582f32a2b05e0a6)
+- Specialisation Course on AI Readiness (Phase 2), Indian Institute of Creative Technologies (Nov 2026, ID: IICT-13082661793)
+- Foundation Course on AI Readiness (Phase 1), Indian Institute of Creative Technologies (Aug 2026, ID: IICT-13082661793)
+- Google Prompting Essentials Specialization (4 Courses), Google / Coursera (Aug 2026, https://coursera.org/verify/specialization/K4T4BJ91BMVL)
+- Google AI Essentials Specialization (5 Courses), Google / Coursera (Aug 2026, https://coursera.org/verify/specialization/BZZ8Y84DBSDB)
+- Infosys Certified Applied Generative AI Professional, Infosys (Dec 2023)
+- THINK_PYTHON 4-Day Project Workshop, IEEE Student Branch, SIT Tumakuru (Aug 2020)
