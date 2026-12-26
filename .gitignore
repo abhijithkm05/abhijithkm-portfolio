@@ -1,0 +1,20 @@
+# Strictly block personal archive, bundles, local scripts, and secrets from Git
+02_personal_archive/
+01_notebooklm_bundles/
+scripts/
+.env
+.env.*
+!.env.example
+
+# Node, TypeScript & Vite build artifacts
+site/node_modules/
+site/dist/
+site/.vite/
+*.tsbuildinfo
+*.log
+
+# Python & OS clutter
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

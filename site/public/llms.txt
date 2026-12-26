@@ -1,0 +1,19 @@
+# Abhijith K M - Full-Stack & Applied AI Software Engineer
+
+> Location: Tumakuru, India
+> GitHub: https://github.com/abhijithkm05
+> LinkedIn: https://www.linkedin.com/in/abhijithkm05/
+> Target Roles: Full-Stack Engineer (AI-Integrated), Applied AI Engineer, Product Engineer
+
+## Core Shipped Systems
+- ShadowList (https://shadowlist.app): Offline-first task planner and micro-journal (React 19, TypeScript, Express BFF, Neon PostgreSQL, Gemini SSE, VAPID Web Push, Android TWA v2.6.0, 100% first-party cookieless Postgres analytics).
+- ShadowDrive Local Vault (https://shadowdrive-vault.vercel.app) & ShadowDrive Web Vault (https://shadowdrive-mobile.vercel.app): Two-generation zero-knowledge multi-cloud storage system (V1: 20 cloud accounts / 255 GB serverless PWA; V2: 14,511 LOC Rust + Tauri desktop vault with 4 MiB AES-256-GCM shards, Argon2id 169-byte two-slot VaultHeader, SQLCipher WAL, offline Ed25519 licensing).
+- AI Editor Studio: Local-first deterministic 1080x1920 @ 30fps motion-graphics video engine on a 4 GB RTX 3050 (Python, FastAPI, HyperFrames, GSAP, Three.js, FFmpeg -14 LUFS, OmniVoice/Kokoro-82M, faster-whisper, 6-gate automated QC, 119+ pytest tests).
+- Gov Exam Scraper: Rs. 0/month serverless Python pipeline on GitHub Actions tracking 25 Indian government recruitment portals and 17 applied exams with Playwright fallback, Google News RSS WAF bypass, Notion dual-DB SHA-256 sync, and 5-milestone anti-spam alerting.
+- Clipper (LiveStreamToShorts + ContentRewards-Studio): Decoupled automated short-form clipping and cloud publishing engine (26 Python modules, Twitch IRC/YT chat spikes, Gemini 360p 2fps multimodal, FFmpeg NVENC, GitHub Actions 3x/day publishing, SHA-256 upload idempotency).
+
+## Corporate Experience
+- Infosys Limited | Systems Engineer (Oct 2021 to Jun 2024): Enterprise application support, production uptime, SQL CRUD and data validation, GitHub patch integration, and technical documentation.
+
+## Education
+- B.E., Electronics & Instrumentation Engineering, Siddaganga Institute of Technology (SIT), Tumakuru (2017 to 2021, 8.84 CGPA).
