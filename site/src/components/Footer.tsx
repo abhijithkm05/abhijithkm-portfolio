@@ -17,66 +17,85 @@ export default function Footer() {
   };
 
   return (
-    <footer className="py-12">
-      <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-6 sm:flex-row sm:items-center sm:px-8">
-        <div>
-          <p className="text-sm font-medium text-[#F4F4F5]">{PROFILE.name}</p>
-          <p className="mt-1 text-xs text-[#A1A1AA]">{PROFILE.availability}</p>
-          <p className="mt-1.5 font-mono text-xs text-[#71717A]">
-            {PROFILE.location} · abhijithkm.com
+    <footer className="pt-16 pb-12 sm:pt-24">
+      <div className="mx-auto max-w-6xl px-6 sm:px-8">
+        {/* 04 Centered Finale Stage (modeled on bee landing finale) */}
+        <div className="flex flex-col items-center text-center">
+          <p className="font-mono text-xs text-[#E59A3C]">Ready to build</p>
+          <h2 className="mt-2 max-w-lg text-2xl font-semibold tracking-[-0.02em] text-[#F4F4F5] sm:text-4xl">
+            Let&apos;s build something dependable
+          </h2>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#A1A1AA]">
+            {PROFILE.availability}
           </p>
+
+          <div
+            data-astro-dock="footer"
+            data-astro-yaw="0"
+            data-astro-wave="true"
+            className="mt-4 h-[210px] w-full max-w-sm sm:h-[230px]"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-5 text-sm text-[#A1A1AA]">
-          {PROFILE.publicEmail && (
-            <button
-              type="button"
-              onClick={handleCopyEmail}
-              className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs text-[#F4F4F5] transition-colors hover:text-[#E59A3C]"
+        <div className="mt-6 flex flex-col justify-between gap-6 border-t border-white/[0.08] pt-8 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-medium text-[#F4F4F5]">{PROFILE.name}</p>
+            <p className="mt-1 font-mono text-xs text-[#71717A]">
+              {PROFILE.location} · abhijithkm.com
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5 text-sm text-[#A1A1AA]">
+            {PROFILE.publicEmail && (
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs text-[#F4F4F5] transition-colors hover:text-[#E59A3C]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#22C55E]" strokeWidth={1.5} />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
+                    <span>{PROFILE.publicEmail}</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            <a
+              href={PROFILE.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 transition-colors hover:text-[#F4F4F5]"
             >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4 text-[#22C55E]" strokeWidth={1.5} />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
-                  <span>{PROFILE.publicEmail}</span>
-                </>
-              )}
-            </button>
-          )}
+              <span>GitHub</span>
+              <ArrowUpRight className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
+            </a>
 
-          <a
-            href={PROFILE.githubUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 transition-colors hover:text-[#F4F4F5]"
-          >
-            <span>GitHub</span>
-            <ArrowUpRight className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
-          </a>
+            <a
+              href={PROFILE.linkedinUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 transition-colors hover:text-[#F4F4F5]"
+            >
+              <span>LinkedIn</span>
+              <ArrowUpRight className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
+            </a>
 
-          <a
-            href={PROFILE.linkedinUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 transition-colors hover:text-[#F4F4F5]"
-          >
-            <span>LinkedIn</span>
-            <ArrowUpRight className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
-          </a>
-
-          <a
-            href="/llms.txt"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-xs text-[#71717A] transition-colors hover:text-[#F4F4F5]"
-          >
-            <span>/llms.txt</span>
-            <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
-          </a>
+            <a
+              href="/llms.txt"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-xs text-[#71717A] transition-colors hover:text-[#F4F4F5]"
+            >
+              <span>/llms.txt</span>
+              <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
+            </a>
+          </div>
         </div>
       </div>
     </footer>

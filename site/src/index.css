@@ -2,9 +2,9 @@
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #0b0b0d;
-  --bg-surface: #121215;
-  --bg-elevated: #18181c;
+  --bg-canvas: #050608;
+  --bg-surface: #0e0f13;
+  --bg-elevated: #16171d;
   --border-hairline: rgba(244, 244, 245, 0.08);
   --border-strong: rgba(244, 244, 245, 0.16);
   --text-primary: #f4f4f5;
@@ -21,9 +21,35 @@ html {
   color: var(--text-primary);
 }
 
+body {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    ellipse 80% 50% at 50% 0%,
+    rgba(24, 28, 38, 0.45),
+    rgba(5, 6, 8, 1) 70%
+  );
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #27272a #0f0f12;
+  scrollbar-color: #27272a #0b0b0f;
 }
 
 *::-webkit-scrollbar {

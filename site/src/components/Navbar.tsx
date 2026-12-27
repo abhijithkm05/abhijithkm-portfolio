@@ -40,7 +40,7 @@ export default function Navbar({ onOpenCommandPalette }: NavbarProps) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#0B0B0D]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#06070A]/75 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 sm:px-8">
         <a
           href="#top"

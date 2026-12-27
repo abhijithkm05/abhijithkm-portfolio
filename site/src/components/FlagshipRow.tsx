@@ -78,8 +78,8 @@ export default function FlagshipRow({
         </div>
       </div>
 
-      <div className="min-w-0 lg:col-span-7">
-        <div className="rounded-[14px] border border-white/[0.08] bg-[#121215] p-5">
+      <div data-parallax="panel" className="min-w-0 lg:col-span-7">
+        <div className="rounded-[14px] border border-white/[0.10] bg-[#0D0E12]/82 p-5 backdrop-blur-md">
           {project.demoVideoUrl ? (
             <video
               src={project.demoVideoUrl}

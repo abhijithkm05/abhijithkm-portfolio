@@ -39,7 +39,7 @@ export default function ProjectManifestTable({
               key={project.id}
               type="button"
               onClick={() => onSelect(project)}
-              className="group grid w-full cursor-pointer grid-cols-1 gap-2 py-5 text-left transition-colors ease-craft hover:bg-[#121215] focus-visible:bg-[#121215] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C] md:grid-cols-[52px_1.5fr_1fr_170px_112px] md:items-center md:gap-4 md:px-2"
+              className="group grid w-full cursor-pointer grid-cols-1 gap-2 py-5 text-left transition-colors ease-craft hover:bg-[#121216]/80 focus-visible:bg-[#121216]/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C] md:grid-cols-[52px_1.5fr_1fr_170px_112px] md:items-center md:gap-4 md:px-2"
             >
               <span className="font-mono text-xs tabular text-[#71717A] group-hover:text-[#E59A3C]">
                 {num}

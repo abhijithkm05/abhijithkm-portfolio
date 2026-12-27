@@ -2,7 +2,7 @@ import { BEYOND_CODE_SLOTS } from "../data/beyondCode";
 
 export default function BeyondCodeSection() {
   return (
-    <section id="beyond-code" className="reveal-section border-b border-white/[0.08] py-16">
+    <section id="beyond-code" className="reveal-section border-b border-white/[0.08] bg-[#050608]/50 py-16 backdrop-blur-[2px]">
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -20,7 +20,7 @@ export default function BeyondCodeSection() {
           {BEYOND_CODE_SLOTS.map((slot) => (
             <figure
               key={slot.id}
-              className="min-w-0 overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#121215]"
+              className="min-w-0 overflow-hidden rounded-[12px] border border-white/[0.10] bg-[#0D0E12]/82 backdrop-blur-md"
             >
               {slot.mediaType === "video" && slot.mediaUrl ? (
                 <video

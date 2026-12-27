@@ -54,7 +54,7 @@ export default function CaseStudyModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[16px] border border-white/[0.12] bg-[#0F0F12] p-5 sm:p-8"
+        data-lenis-prevent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[16px] border border-white/[0.12] bg-[#0F0F12] p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-5">

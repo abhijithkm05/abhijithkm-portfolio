@@ -4,23 +4,23 @@ import HeroWorkbench from "./HeroWorkbench";
 
 export default function Hero() {
   return (
-    <section id="top" className="border-b border-white/[0.08] py-16 sm:py-24">
+    <section id="top" className="border-b border-white/[0.08] pt-12 pb-16 sm:pt-16 sm:pb-24">
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
-        <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_1.08fr] lg:gap-14">
-          <div className="min-w-0">
+        <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
+          <div className="min-w-0 lg:pt-8">
             <p className="reveal-hero font-mono text-xs text-[#A1A1AA]">
               {PROFILE.roleTitle} · {PROFILE.location}
             </p>
 
-            <h1 className="reveal-hero mt-4 text-3xl font-semibold tracking-[-0.03em] text-[#F4F4F5] sm:text-5xl sm:leading-[1.08]">
+            <h1 className="reveal-hero mt-4 max-w-xl text-3xl font-semibold tracking-[-0.03em] text-[#F4F4F5] sm:text-5xl sm:leading-[1.08]">
               {PROFILE.headline}
             </h1>
 
-            <p className="reveal-hero mt-5 max-w-xl text-base leading-relaxed text-[#A1A1AA]">
+            <p className="reveal-hero mt-5 max-w-lg text-base leading-relaxed text-[#A1A1AA]">
               {PROFILE.subheadline}
             </p>
 
-            <div className="reveal-hero mt-8 flex flex-wrap items-center gap-4">
+            <div className="reveal-hero mt-7 flex flex-wrap items-center gap-4">
               <a
                 href="#systems"
                 className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#F4F4F5] px-4 py-2.5 text-sm font-medium text-[#0B0B0D] transition-opacity ease-craft hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C]"
@@ -33,7 +33,7 @@ export default function Hero() {
                 href={PROFILE.githubUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/[0.12] bg-[#121215] px-4 py-2.5 text-sm font-medium text-[#F4F4F5] transition-colors ease-craft hover:border-white/[0.22] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C]"
+                className="inline-flex items-center gap-1.5 rounded-[8px] border border-white/[0.12] bg-[#0D0E12]/80 px-4 py-2.5 text-sm font-medium text-[#F4F4F5] backdrop-blur-md transition-colors ease-craft hover:border-white/[0.22] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C]"
               >
                 <span>GitHub profile</span>
                 <ArrowUpRight className="h-4 w-4 text-[#A1A1AA]" strokeWidth={1.5} />
@@ -55,8 +55,22 @@ export default function Hero() {
             </div>
           </div>
 
-          <div className="reveal-hero min-w-0">
-            <HeroWorkbench />
+          <div className="flex min-w-0 flex-col gap-6">
+            {/* Dedicated open orbital stage for the waving chibi astronaut (zero text overlap) */}
+            <div
+              data-astro-dock="hero"
+              data-astro-yaw="-0.12"
+              data-astro-wave="true"
+              className="relative flex h-[210px] w-full items-end justify-end sm:h-[240px]"
+            >
+              <span className="font-mono text-[11px] tabular text-[#52525B]">
+                Scroll to follow orbit
+              </span>
+            </div>
+
+            <div data-parallax="hero" className="reveal-hero min-w-0">
+              <HeroWorkbench />
+            </div>
           </div>
         </div>
       </div>

@@ -76,7 +76,7 @@ export default function HeroWorkbench() {
   };
 
   return (
-    <div className="min-w-0 rounded-[14px] border border-white/[0.08] bg-[#121215] p-4 sm:p-5">
+    <div className="min-w-0 rounded-[14px] border border-white/[0.10] bg-[#0D0E12]/82 p-4 backdrop-blur-md sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
         <div className="flex items-center gap-1 rounded-[10px] border border-white/[0.08] bg-[#0B0B0D] p-1">
           <button
