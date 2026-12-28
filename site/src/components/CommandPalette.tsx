@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, CornerDownLeft, Search, Terminal, X } from "lucide-react";
+import { ArrowUpRight, Check, Copy, CornerDownLeft, Mail, Search, Terminal, X } from "lucide-react";
 import { PROFILE } from "../data/profile";
 import { PROJECTS, type ProjectEntry } from "../data/projects";
 
 interface CommandItem {
   id: string;
-  group: "Case studies" | "Sections" | "Links";
+  group: "Case studies" | "Sections" | "Links" | "Contact";
   title: string;
   subtitle: string;
   keywords: string;
+  keepOpen?: boolean;
   run: () => void;
 }
 
@@ -25,7 +26,9 @@ export default function CommandPalette({
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [copiedEmail, setCopiedEmail] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   const items = useMemo<CommandItem[]>(() => {
     const scrollTo = (selector: string) => {
@@ -37,7 +40,7 @@ export default function CommandPalette({
       id: `proj-${p.id}`,
       group: "Case studies",
       title: p.name,
-      subtitle: `${p.category} · ${p.buildTag}`,
+      subtitle: `${p.category} \u00B7 ${p.buildTag}`,
       keywords: `${p.name} ${p.category} ${p.stack.join(" ")} ${p.tagline}`.toLowerCase(),
       run: () => onSelectProject(p),
     }));
@@ -76,6 +79,41 @@ export default function CommandPalette({
         run: () => scrollTo("#beyond-code"),
       },
     ];
+
+    const email = PROFILE.publicEmail;
+    const contactItems: CommandItem[] = email
+      ? [
+          {
+            id: "contact-copy-email",
+            group: "Contact",
+            title: "Copy email",
+            subtitle: email,
+            keywords: `${email.toLowerCase()} email mail contact hello copy abhijithkm`,
+            keepOpen: true,
+            run: () => {
+              void navigator.clipboard.writeText(email);
+              setCopiedEmail(true);
+              if (copyTimerRef.current !== null) {
+                window.clearTimeout(copyTimerRef.current);
+              }
+              copyTimerRef.current = window.setTimeout(() => {
+                setCopiedEmail(false);
+                onClose();
+              }, 650);
+            },
+          },
+          {
+            id: "contact-send-email",
+            group: "Contact",
+            title: "Send email",
+            subtitle: `mailto:${email}`,
+            keywords: `${email.toLowerCase()} email mail contact hello send write`,
+            run: () => {
+              window.location.href = `mailto:${email}`;
+            },
+          },
+        ]
+      : [];
 
     const extItems: CommandItem[] = [
       {
@@ -120,8 +158,8 @@ export default function CommandPalette({
       },
     ];
 
-    return [...projectItems, ...navItems, ...extItems];
-  }, [onSelectProject]);
+    return [...projectItems, ...navItems, ...contactItems, ...extItems];
+  }, [onClose, onSelectProject]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,12 +173,28 @@ export default function CommandPalette({
   }, [items, query]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+      setCopiedEmail(false);
+      return;
+    }
     setQuery("");
     setActiveIndex(0);
+    setCopiedEmail(false);
     const id = window.setTimeout(() => inputRef.current?.focus(), 20);
     return () => window.clearTimeout(id);
   }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -157,7 +211,7 @@ export default function CommandPalette({
       } else if (e.key === "Enter" && filtered[activeIndex]) {
         e.preventDefault();
         const chosen = filtered[activeIndex];
-        onClose();
+        if (!chosen.keepOpen) onClose();
         chosen.run();
       }
     };
@@ -189,7 +243,7 @@ export default function CommandPalette({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Search"
+            placeholder="Search projects, stack, or hello@abhijithkm.com"
             className="w-full bg-transparent text-sm text-[#F4F4F5] placeholder-[#71717A] focus:outline-none"
           />
           <button
@@ -210,13 +264,15 @@ export default function CommandPalette({
           ) : (
             filtered.map((item, idx) => {
               const active = idx === activeIndex;
+              const isCopiedRow = item.id === "contact-copy-email" && copiedEmail;
+
               return (
                 <button
                   key={item.id}
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => {
-                    onClose();
+                    if (!item.keepOpen) onClose();
                     item.run();
                   }}
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-left transition-colors ${
@@ -224,7 +280,21 @@ export default function CommandPalette({
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    {item.group === "Links" ? (
+                    {item.id === "contact-copy-email" ? (
+                      isCopiedRow ? (
+                        <Check className="h-4 w-4 shrink-0 text-[#22C55E]" strokeWidth={1.5} />
+                      ) : (
+                        <Copy
+                          className={`h-4 w-4 shrink-0 ${active ? "text-[#E59A3C]" : "text-[#71717A]"}`}
+                          strokeWidth={1.5}
+                        />
+                      )
+                    ) : item.id === "contact-send-email" ? (
+                      <Mail
+                        className={`h-4 w-4 shrink-0 ${active ? "text-[#E59A3C]" : "text-[#71717A]"}`}
+                        strokeWidth={1.5}
+                      />
+                    ) : item.group === "Links" ? (
                       <ArrowUpRight className="h-4 w-4 shrink-0 text-[#71717A]" strokeWidth={1.5} />
                     ) : (
                       <Terminal
@@ -234,15 +304,19 @@ export default function CommandPalette({
                     )}
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-[#F4F4F5]">
-                        {item.title}
+                        {isCopiedRow ? "Copied to clipboard" : item.title}
                       </p>
                       <p className="truncate font-mono text-xs text-[#71717A]">
                         {item.subtitle}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] text-[#71717A]">
-                    {item.group}
+                  <span
+                    className={`shrink-0 font-mono text-[11px] ${
+                      isCopiedRow ? "text-[#22C55E]" : "text-[#71717A]"
+                    }`}
+                  >
+                    {isCopiedRow ? "Copied" : item.group}
                   </span>
                 </button>
               );
