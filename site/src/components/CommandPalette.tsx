@@ -103,13 +103,29 @@ export default function CommandPalette({
             },
           },
           {
+            id: "contact-gmail",
+            group: "Contact",
+            title: "Compose in Gmail",
+            subtitle: email,
+            keywords: `${email.toLowerCase()} email mail gmail contact hello send write compose`,
+            run: () => {
+              const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}`;
+              window.open(url, "_blank", "noopener,noreferrer");
+            },
+          },
+          {
             id: "contact-send-email",
             group: "Contact",
-            title: "Send email",
+            title: "Open default mail app",
             subtitle: `mailto:${email}`,
-            keywords: `${email.toLowerCase()} email mail contact hello send write`,
+            keywords: `${email.toLowerCase()} email mail contact hello send write mailto outlook`,
             run: () => {
-              window.location.href = `mailto:${email}`;
+              const link = document.createElement("a");
+              link.href = `mailto:${email}`;
+              link.style.display = "none";
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
             },
           },
         ]
@@ -211,8 +227,8 @@ export default function CommandPalette({
       } else if (e.key === "Enter" && filtered[activeIndex]) {
         e.preventDefault();
         const chosen = filtered[activeIndex];
-        if (!chosen.keepOpen) onClose();
         chosen.run();
+        if (!chosen.keepOpen) onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -272,8 +288,8 @@ export default function CommandPalette({
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => {
-                    if (!item.keepOpen) onClose();
                     item.run();
+                    if (!item.keepOpen) onClose();
                   }}
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-left transition-colors ${
                     active ? "bg-[#18181C] text-[#F4F4F5]" : "text-[#A1A1AA] hover:bg-[#121215]"
@@ -289,7 +305,7 @@ export default function CommandPalette({
                           strokeWidth={1.5}
                         />
                       )
-                    ) : item.id === "contact-send-email" ? (
+                    ) : item.id === "contact-gmail" || item.id === "contact-send-email" ? (
                       <Mail
                         className={`h-4 w-4 shrink-0 ${active ? "text-[#E59A3C]" : "text-[#71717A]"}`}
                         strokeWidth={1.5}
