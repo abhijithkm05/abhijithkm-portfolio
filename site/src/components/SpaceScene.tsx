@@ -296,7 +296,7 @@ function attachProceduralAstroRig(
   mat: THREE.MeshStandardMaterial,
   uniforms: AstroRigUniforms
 ): void {
-  mat.customProgramCacheKey = () => "akm-astro-soft-rig-v1";
+  mat.customProgramCacheKey = () => "akm-astro-soft-rig-v2-zfront";
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.uniforms.uHeadYaw = uniforms.uHeadYaw;
@@ -338,39 +338,38 @@ function attachProceduralAstroRig(
         p.x += (p.x - uBoundsCenter.x) * breath;
         p.z += (p.z - uBoundsCenter.z) * breath;
 
-        // 2. Weightless alternating zero-G boot/leg swim (lower body)
+        // 2. Weightless alternating zero-G boot/leg swim (standard +Z front, X left/right)
         float wLeg = smoothstep(-0.22, -0.68, n.y);
         if (wLeg > 0.001 && uLegAmp > 0.001) {
-          float side = clamp(n.z * 2.6, -1.0, 1.0);
+          float side = clamp(n.x * 2.6, -1.0, 1.0);
           float phase = uTime * 1.85 + side * 1.45;
-          p.x += sin(phase) * 0.055 * wLeg * uLegAmp * safeHalf.x;
+          p.z += sin(phase) * 0.055 * wLeg * uLegAmp * safeHalf.z;
           p.y += cos(phase) * 0.024 * wLeg * uLegAmp * safeHalf.y;
-          p.z += sin(phase * 0.7) * 0.015 * wLeg * uLegAmp * safeHalf.z;
+          p.x += sin(phase * 0.7) * 0.012 * wLeg * uLegAmp * safeHalf.x;
         }
 
-        // 3. Raised right arm friendly micro-wave (+Z in model space = viewer left)
-        float wWave = smoothstep(0.42, 0.72, n.z) * smoothstep(-0.18, 0.14, n.y);
+        // 3. Raised right arm friendly micro-wave (-X in model space = viewer left)
+        float wWave = smoothstep(-0.48, -0.76, n.x) * smoothstep(-0.20, 0.14, n.y);
         if (wWave > 0.001 && uWaveAmp > 0.001) {
-          vec3 shPivot = uBoundsCenter + vec3(0.0, -0.06, 0.36) * safeHalf;
+          vec3 shPivot = uBoundsCenter + vec3(-0.38, -0.04, 0.0) * safeHalf;
           vec3 relArm = p - shPivot;
-          float waveAng = sin(uTime * 3.8) * 0.115 * uWaveAmp * wWave;
-          relArm.yz = akmRot2(waveAng) * relArm.yz;
-          relArm.xz = akmRot2(cos(uTime * 3.8) * 0.045 * uWaveAmp * wWave) * relArm.xz;
+          float waveAng = sin(uTime * 3.8) * 0.11 * uWaveAmp * wWave;
+          relArm.xy = akmRot2(waveAng) * relArm.xy;
+          relArm.xz = akmRot2(cos(uTime * 3.8) * 0.04 * uWaveAmp * wWave) * relArm.xz;
           p = shPivot + relArm;
         }
 
-        // 4. Independent helmet / head look-at (isolated cleanly from outstretched waving arm)
-        float wHead = smoothstep(0.06, 0.30, n.y)
-          * smoothstep(0.76, 0.44, n.z)
-          * smoothstep(-0.82, -0.48, n.z);
+        // 4. Independent helmet / head look-at (isolated cleanly from outer arms)
+        float wHead = smoothstep(0.08, 0.28, n.y)
+          * smoothstep(0.84, 0.58, abs(n.x));
         if (wHead > 0.001) {
-          vec3 neckPivot = uBoundsCenter + vec3(0.02, 0.10, 0.0) * safeHalf;
+          vec3 neckPivot = uBoundsCenter + vec3(0.0, 0.10, 0.02) * safeHalf;
           vec3 rel = p - neckPivot;
 
-          // Pitch (nod down/up: model visor faces +X, so rotate XY)
-          rel.xy = akmRot2(-uHeadPitch * wHead) * rel.xy;
-          // Inquisitive tilt (roll around visor axis +X, so rotate YZ)
-          rel.yz = akmRot2(uHeadTilt * wHead) * rel.yz;
+          // Pitch (nod down/up around +X: model visor faces +Z)
+          rel.yz = akmRot2(-uHeadPitch * wHead) * rel.yz;
+          // Inquisitive tilt (roll around visor axis +Z)
+          rel.xy = akmRot2(-uHeadTilt * wHead) * rel.xy;
           // Yaw (turn left/right around +Y)
           float cy = cos(uHeadYaw * wHead);
           float sy = sin(uHeadYaw * wHead);
@@ -393,12 +392,11 @@ function attachProceduralAstroRig(
       `#include <beginnormal_vertex>
       {
         vec3 nNorm = (position - uBoundsCenter) / max(uBoundsHalf, vec3(0.0001));
-        float wHeadN = smoothstep(0.06, 0.30, nNorm.y)
-          * smoothstep(0.76, 0.44, nNorm.z)
-          * smoothstep(-0.82, -0.48, nNorm.z);
+        float wHeadN = smoothstep(0.08, 0.28, nNorm.y)
+          * smoothstep(0.84, 0.58, abs(nNorm.x));
         if (wHeadN > 0.001) {
-          objectNormal.xy = akmRot2(-uHeadPitch * wHeadN) * objectNormal.xy;
-          objectNormal.yz = akmRot2(uHeadTilt * wHeadN) * objectNormal.yz;
+          objectNormal.yz = akmRot2(-uHeadPitch * wHeadN) * objectNormal.yz;
+          objectNormal.xy = akmRot2(-uHeadTilt * wHeadN) * objectNormal.xy;
           float cyN = cos(uHeadYaw * wHeadN);
           float syN = sin(uHeadYaw * wHeadN);
           objectNormal = normalize(vec3(
@@ -1396,7 +1394,7 @@ export default function SpaceScene() {
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/astronaut.glb",
+      "/models/astronaut.glb?v=2",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
@@ -1458,7 +1456,7 @@ export default function SpaceScene() {
 
         const alignGroup = new THREE.Group();
         alignGroup.add(model);
-        alignGroup.rotation.y = -Math.PI / 2;
+        alignGroup.rotation.y = 0;
 
         astroPivot.add(alignGroup);
         loadedRoot = model;
