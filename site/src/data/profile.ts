@@ -27,7 +27,7 @@ export const PROFILE: ProfileConfig = {
   siteUrl: import.meta.env.VITE_SITE_URL || "https://abhijithkm.com",
   githubUrl: "https://github.com/abhijithkm05",
   linkedinUrl: "https://www.linkedin.com/in/abhijithkm05/",
-  publicEmail: "",
+  publicEmail: "hello@abhijithkm.com",
   resumeUrl: "",
   targetRoles: [
     "Full-Stack Engineer (AI-Integrated)",

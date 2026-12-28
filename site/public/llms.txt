@@ -7,6 +7,7 @@
 - Complete Engineering Dossier (LLM Grounding): https://abhijithkm.com/llms-full.txt
 - GitHub Profile: https://github.com/abhijithkm05
 - LinkedIn Profile: https://www.linkedin.com/in/abhijithkm05/
+- Contact Email: hello@abhijithkm.com
 
 ## Target Roles
 - Full-Stack Engineer (AI-Integrated)
