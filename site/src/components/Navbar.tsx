@@ -44,9 +44,18 @@ export default function Navbar({ onOpenCommandPalette }: NavbarProps) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 sm:px-8">
         <a
           href="#top"
-          className="text-sm font-medium text-[#F4F4F5] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C]"
+          className="group inline-flex items-center gap-2.5 rounded-[8px] text-sm font-medium text-[#F4F4F5] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C]"
         >
-          {PROFILE.name}
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#E59A3C]/25 bg-[#0B0B0D] p-1.5 transition-colors group-hover:border-[#E59A3C]/50">
+            <img
+              src="/logo.svg"
+              alt=""
+              width={20}
+              height={20}
+              className="h-full w-full object-contain"
+            />
+          </span>
+          <span>{PROFILE.name}</span>
         </a>
 
         <nav className="hidden items-center gap-6 md:flex">

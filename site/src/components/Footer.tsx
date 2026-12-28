@@ -38,11 +38,26 @@ export default function Footer() {
         </div>
 
         <div className="mt-6 flex flex-col justify-between gap-6 border-t border-white/[0.08] pt-8 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-sm font-medium text-[#F4F4F5]">{PROFILE.name}</p>
-            <p className="mt-1 font-mono text-xs text-[#71717A]">
-              {PROFILE.location} · abhijithkm.com
-            </p>
+          <div className="flex items-center gap-3">
+            <a
+              href="#top"
+              aria-label="Back to top"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[#E59A3C]/25 bg-[#0B0B0D] p-1.5 transition-colors hover:border-[#E59A3C]/50"
+            >
+              <img
+                src="/logo.svg"
+                alt=""
+                width={20}
+                height={20}
+                className="h-full w-full object-contain"
+              />
+            </a>
+            <div>
+              <p className="text-sm font-medium text-[#F4F4F5]">{PROFILE.name}</p>
+              <p className="mt-0.5 font-mono text-xs text-[#71717A]">
+                {PROFILE.location} {"\u00B7"} abhijithkm.com
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 text-sm text-[#A1A1AA]">
