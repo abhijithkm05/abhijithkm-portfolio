@@ -8,7 +8,7 @@ import { getTheme, type ThemeMode } from "../utils/theme";
 interface DockMetrics {
   index: number;
   name: string;
-  wave: boolean;
+  waveMode: number; // 0 = calm inspect, 1 = right-hand wave (Hero), 2 = both-hands wave (Footer)
   x: number;
   y: number;
   scale: number;
@@ -20,16 +20,18 @@ interface DockMetrics {
   onScreen: boolean;
 }
 
-interface AstroRigUniforms {
-  uTime: { value: number };
-  uHeadYaw: { value: number };
-  uHeadPitch: { value: number };
-  uHeadTilt: { value: number };
-  uWaveAmp: { value: number };
-  uBreathAmp: { value: number };
-  uLegAmp: { value: number };
-  uBoundsCenter: { value: THREE.Vector3 };
-  uBoundsHalf: { value: THREE.Vector3 };
+interface AstroBones {
+  hips: THREE.Bone | null;
+  spine: THREE.Bone | null;
+  head: THREE.Bone | null;
+  rUpperArm: THREE.Bone | null;
+  rForeArm: THREE.Bone | null;
+  lUpperArm: THREE.Bone | null;
+  lForeArm: THREE.Bone | null;
+  rUpLeg: THREE.Bone | null;
+  rLeg: THREE.Bone | null;
+  lUpLeg: THREE.Bone | null;
+  lLeg: THREE.Bone | null;
 }
 
 function mulberry32(seed: number): () => number {
@@ -292,153 +294,28 @@ function createCrosshairsGeometry(count: number): THREE.BufferGeometry {
   return geo;
 }
 
-function attachProceduralAstroRig(
-  mat: THREE.MeshStandardMaterial,
-  uniforms: AstroRigUniforms
-): void {
-  mat.customProgramCacheKey = () => "akm-astro-soft-rig-v2-zfront";
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = uniforms.uTime;
-    shader.uniforms.uHeadYaw = uniforms.uHeadYaw;
-    shader.uniforms.uHeadPitch = uniforms.uHeadPitch;
-    shader.uniforms.uHeadTilt = uniforms.uHeadTilt;
-    shader.uniforms.uWaveAmp = uniforms.uWaveAmp;
-    shader.uniforms.uBreathAmp = uniforms.uBreathAmp;
-    shader.uniforms.uLegAmp = uniforms.uLegAmp;
-    shader.uniforms.uBoundsCenter = uniforms.uBoundsCenter;
-    shader.uniforms.uBoundsHalf = uniforms.uBoundsHalf;
-
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <common>",
-      `#include <common>
-      uniform float uTime;
-      uniform float uHeadYaw;
-      uniform float uHeadPitch;
-      uniform float uHeadTilt;
-      uniform float uWaveAmp;
-      uniform float uBreathAmp;
-      uniform float uLegAmp;
-      uniform vec3 uBoundsCenter;
-      uniform vec3 uBoundsHalf;
-
-      mat2 akmRot2(float a) {
-        float c = cos(a);
-        float s = sin(a);
-        return mat2(c, -s, s, c);
-      }
-
-      vec3 akmDeformAstro(vec3 pos) {
-        vec3 safeHalf = max(uBoundsHalf, vec3(0.0001));
-        vec3 n = (pos - uBoundsCenter) / safeHalf;
-        vec3 p = pos;
-
-        // 1. Subtle zero-G chest breathing in mid-torso
-        float wTorso = smoothstep(-0.42, -0.05, n.y) * smoothstep(0.28, -0.02, n.y);
-        float breath = sin(uTime * 1.95) * 0.016 * uBreathAmp * wTorso;
-        p.x += (p.x - uBoundsCenter.x) * breath;
-        p.z += (p.z - uBoundsCenter.z) * breath;
-
-        // 2. Weightless alternating zero-G boot/leg swim (standard +Z front, X left/right)
-        float wLeg = smoothstep(-0.22, -0.68, n.y);
-        if (wLeg > 0.001 && uLegAmp > 0.001) {
-          float side = clamp(n.x * 2.6, -1.0, 1.0);
-          float phase = uTime * 1.85 + side * 1.45;
-          p.z += sin(phase) * 0.055 * wLeg * uLegAmp * safeHalf.z;
-          p.y += cos(phase) * 0.024 * wLeg * uLegAmp * safeHalf.y;
-          p.x += sin(phase * 0.7) * 0.012 * wLeg * uLegAmp * safeHalf.x;
-        }
-
-        // 3. Raised right arm friendly micro-wave (-X in model space = viewer left)
-        float wWave = smoothstep(-0.48, -0.76, n.x) * smoothstep(-0.20, 0.14, n.y);
-        if (wWave > 0.001 && uWaveAmp > 0.001) {
-          vec3 shPivot = uBoundsCenter + vec3(-0.38, -0.04, 0.0) * safeHalf;
-          vec3 relArm = p - shPivot;
-          float waveAng = sin(uTime * 3.8) * 0.11 * uWaveAmp * wWave;
-          relArm.xy = akmRot2(waveAng) * relArm.xy;
-          relArm.xz = akmRot2(cos(uTime * 3.8) * 0.04 * uWaveAmp * wWave) * relArm.xz;
-          p = shPivot + relArm;
-        }
-
-        // 4. Independent helmet / head look-at (isolated cleanly from outer arms)
-        float wHead = smoothstep(0.08, 0.28, n.y)
-          * smoothstep(0.84, 0.58, abs(n.x));
-        if (wHead > 0.001) {
-          vec3 neckPivot = uBoundsCenter + vec3(0.0, 0.10, 0.02) * safeHalf;
-          vec3 rel = p - neckPivot;
-
-          // Pitch (nod down/up around +X: model visor faces +Z)
-          rel.yz = akmRot2(-uHeadPitch * wHead) * rel.yz;
-          // Inquisitive tilt (roll around visor axis +Z)
-          rel.xy = akmRot2(-uHeadTilt * wHead) * rel.xy;
-          // Yaw (turn left/right around +Y)
-          float cy = cos(uHeadYaw * wHead);
-          float sy = sin(uHeadYaw * wHead);
-          rel = vec3(
-            rel.x * cy + rel.z * sy,
-            rel.y,
-            -rel.x * sy + rel.z * cy
-          );
-
-          p = neckPivot + rel;
-        }
-
-        return p;
-      }
-      `
-    );
-
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <beginnormal_vertex>",
-      `#include <beginnormal_vertex>
-      {
-        vec3 nNorm = (position - uBoundsCenter) / max(uBoundsHalf, vec3(0.0001));
-        float wHeadN = smoothstep(0.08, 0.28, nNorm.y)
-          * smoothstep(0.84, 0.58, abs(nNorm.x));
-        if (wHeadN > 0.001) {
-          objectNormal.yz = akmRot2(-uHeadPitch * wHeadN) * objectNormal.yz;
-          objectNormal.xy = akmRot2(-uHeadTilt * wHeadN) * objectNormal.xy;
-          float cyN = cos(uHeadYaw * wHeadN);
-          float syN = sin(uHeadYaw * wHeadN);
-          objectNormal = normalize(vec3(
-            objectNormal.x * cyN + objectNormal.z * syN,
-            objectNormal.y,
-            -objectNormal.x * syN + objectNormal.z * cyN
-          ));
-        }
-      }
-      `
-    );
-
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      `vec3 transformed = akmDeformAstro(position);`
-    );
-  };
-  mat.needsUpdate = true;
-}
-
 function getSectionGazeIntent(
   name: string,
   fallbackYaw: number
-): { yaw: number; pitch: number; tilt: number } {
+): { yaw: number; pitch: number; tilt: number; waveMode: number } {
   switch (name) {
     case "hero":
-      // Docked top-right above HeroWorkbench: glance toward headline left & slightly down
-      return { yaw: -0.34, pitch: 0.07, tilt: 0.05 };
+      // Docked top-right: glance warmly toward visitor & hero headline, waving right hand
+      return { yaw: -0.26, pitch: 0.06, tilt: 0.05, waveMode: 1 };
     case "systems":
-      // Docked left beside 01 Shipped software: look rightward toward heading & flagship cards
-      return { yaw: 0.56, pitch: 0.11, tilt: -0.06 };
+      // Docked left beside 01 Shipped software: look cleanly RIGHT (+Y) & slightly down at cards
+      return { yaw: 0.62, pitch: 0.14, tilt: -0.06, waveMode: 0 };
     case "stack":
-      // Docked right beside 02 Engineering stack: look leftward toward stack heading & matrix
-      return { yaw: -0.56, pitch: 0.11, tilt: 0.06 };
+      // Docked right beside 02 Engineering stack: look cleanly LEFT (-Y) & slightly down at stack
+      return { yaw: -0.62, pitch: 0.14, tilt: 0.06, waveMode: 0 };
     case "experience":
-      // Docked left beside 03 Experience: look rightward toward Infosys/SIT timeline
-      return { yaw: 0.56, pitch: 0.1, tilt: -0.05 };
+      // Docked left beside 03 Experience: look cleanly RIGHT (+Y) at Infosys/SIT timeline
+      return { yaw: 0.62, pitch: 0.13, tilt: -0.05, waveMode: 0 };
     case "footer":
-      // Centered below CTA: face visitor warmly, subtle upward glance toward CTA
-      return { yaw: 0.0, pitch: -0.05, tilt: 0.04 };
+      // Centered above footer: face visitor warmly and wave BOTH hands
+      return { yaw: 0.0, pitch: -0.06, tilt: 0.04, waveMode: 2 };
     default:
-      return { yaw: fallbackYaw * 2.2, pitch: 0.06, tilt: 0 };
+      return { yaw: fallbackYaw * 2.2, pitch: 0.06, tilt: 0, waveMode: 0 };
   }
 }
 
@@ -948,7 +825,7 @@ export default function SpaceScene() {
     disposableMaterials.push(saturnMat, saturnRingMat);
 
     // =========================================================================
-    // LAYER 5: Cold-Gas RCS Backpack Thruster Puffs (Fires on Transit & Spin)
+    // LAYER 5: Cold-Gas RCS Backpack Thruster Puffs
     // =========================================================================
     const RCS_COUNT = 32;
     const rcsPositions = new Float32Array(RCS_COUNT * 3);
@@ -1007,22 +884,24 @@ export default function SpaceScene() {
     };
 
     // =========================================================================
-    // LAYER 6: DOM-Docked Articulated 3D Astronaut (Soft-Rig + Section Gaze)
+    // LAYER 6: DOM-Docked Real Skeletal-Rigged 3D Astronaut
     // =========================================================================
     const astroPivot = new THREE.Group();
     astroPivot.scale.setScalar(0.001);
     scene.add(astroPivot);
 
-    const astroRigUniforms: AstroRigUniforms = {
-      uTime: { value: 0 },
-      uHeadYaw: { value: 0 },
-      uHeadPitch: { value: 0 },
-      uHeadTilt: { value: 0 },
-      uWaveAmp: { value: prefersReduced ? 0 : 1 },
-      uBreathAmp: { value: prefersReduced ? 0 : 1 },
-      uLegAmp: { value: prefersReduced ? 0 : 1 },
-      uBoundsCenter: { value: new THREE.Vector3(0, 0, 0) },
-      uBoundsHalf: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
+    const bones: AstroBones = {
+      hips: null,
+      spine: null,
+      head: null,
+      rUpperArm: null,
+      rForeArm: null,
+      lUpperArm: null,
+      lForeArm: null,
+      rUpLeg: null,
+      rLeg: null,
+      lUpLeg: null,
+      lLeg: null,
     };
 
     let disposed = false;
@@ -1031,8 +910,6 @@ export default function SpaceScene() {
     let entrySpin = prefersReduced ? 0 : -Math.PI * 1.5;
     let loadedRoot: THREE.Object3D | null = null;
     const astroStdMaterials: THREE.MeshStandardMaterial[] = [];
-    let mixer: THREE.AnimationMixer | null = null;
-    let headBone: THREE.Bone | null = null;
 
     const ticksDarkCol = new THREE.Color(0xf4f4f5);
     const ticksLightCol = new THREE.Color(0x334155);
@@ -1131,7 +1008,6 @@ export default function SpaceScene() {
       const fitScale = Math.min(Math.max(Math.min(dockWorldW, dockWorldH) * 0.5, 0.44), 1.08);
 
       const name = el.dataset.astroDock || `dock-${index}`;
-      const wave = el.dataset.astroWave === "true";
       const yaw = Number.parseFloat(el.dataset.astroYaw || "0") || 0;
       const intent = getSectionGazeIntent(name, yaw);
       const onScreen = rect.bottom > 48 && rect.top < vh - 48;
@@ -1139,7 +1015,7 @@ export default function SpaceScene() {
       return {
         index,
         name,
-        wave,
+        waveMode: intent.waveMode,
         x,
         y,
         scale: fitScale,
@@ -1169,7 +1045,8 @@ export default function SpaceScene() {
           headGazeYaw: 0,
           headGazePitch: 0,
           headGazeTilt: 0,
-          wave: 0.6,
+          rightWave: 1,
+          leftWave: 0,
           roll: 0,
           pitch: 0,
           dockName: "default",
@@ -1188,13 +1065,14 @@ export default function SpaceScene() {
           z: 0,
           scale: d.scale,
           baseYaw: d.index * Math.PI * 2,
-          bodyGazeYaw: d.gazeYaw * 0.52,
-          headGazeYaw: d.gazeYaw * 0.48,
+          bodyGazeYaw: d.gazeYaw * 0.34,
+          headGazeYaw: d.gazeYaw * 0.66,
           headGazePitch: d.gazePitch,
           headGazeTilt: d.gazeTilt,
-          wave: d.wave ? 1.0 : 0.0,
-          roll: -d.gazeYaw * 0.05,
-          pitch: d.gazePitch * 0.45,
+          rightWave: d.waveMode >= 1 ? 1.0 : 0.0,
+          leftWave: d.waveMode >= 2 ? 1.0 : 0.0,
+          roll: -d.gazeYaw * 0.04,
+          pitch: d.gazePitch * 0.3,
           dockName: d.name,
           inTransit: false,
         };
@@ -1209,7 +1087,8 @@ export default function SpaceScene() {
         let bGazeYaw = 0;
         let bGazePitch = 0;
         let bGazeTilt = 0;
-        let bWave = 0;
+        let bRightWave = 0;
+        let bLeftWave = 0;
         let primary = visible[0];
         let bestDist = Infinity;
 
@@ -1228,7 +1107,8 @@ export default function SpaceScene() {
           bGazeYaw += d.gazeYaw * w;
           bGazePitch += d.gazePitch * w;
           bGazeTilt += d.gazeTilt * w;
-          bWave += (d.wave ? 1 : 0) * w;
+          bRightWave += (d.waveMode >= 1 ? 1 : 0) * w;
+          bLeftWave += (d.waveMode >= 2 ? 1 : 0) * w;
         }
         const gYaw = bGazeYaw / totalW;
         const gPitch = bGazePitch / totalW;
@@ -1238,13 +1118,14 @@ export default function SpaceScene() {
           z: 0,
           scale: bScale / totalW,
           baseYaw: bBaseYaw / totalW,
-          bodyGazeYaw: gYaw * 0.52,
-          headGazeYaw: gYaw * 0.48,
+          bodyGazeYaw: gYaw * 0.34,
+          headGazeYaw: gYaw * 0.66,
           headGazePitch: gPitch,
           headGazeTilt: bGazeTilt / totalW,
-          wave: bWave / totalW,
-          roll: -gYaw * 0.05,
-          pitch: gPitch * 0.45,
+          rightWave: bRightWave / totalW,
+          leftWave: bLeftWave / totalW,
+          roll: -gYaw * 0.04,
+          pitch: gPitch * 0.3,
           dockName: primary.name,
           inTransit: false,
         };
@@ -1267,13 +1148,14 @@ export default function SpaceScene() {
           z: 0,
           scale: d.scale,
           baseYaw: 0,
-          bodyGazeYaw: d.gazeYaw * 0.52,
-          headGazeYaw: d.gazeYaw * 0.48,
+          bodyGazeYaw: d.gazeYaw * 0.34,
+          headGazeYaw: d.gazeYaw * 0.66,
           headGazePitch: d.gazePitch,
           headGazeTilt: d.gazeTilt,
-          wave: d.wave ? 1 : 0,
-          roll: -d.gazeYaw * 0.05,
-          pitch: d.gazePitch * 0.45,
+          rightWave: d.waveMode >= 1 ? 1 : 0,
+          leftWave: d.waveMode >= 2 ? 1 : 0,
+          roll: -d.gazeYaw * 0.04,
+          pitch: d.gazePitch * 0.3,
           dockName: d.name,
           inTransit: false,
         };
@@ -1286,13 +1168,14 @@ export default function SpaceScene() {
           z: 0,
           scale: d.scale,
           baseYaw: d.index * Math.PI * 2,
-          bodyGazeYaw: d.gazeYaw * 0.52,
-          headGazeYaw: d.gazeYaw * 0.48,
+          bodyGazeYaw: d.gazeYaw * 0.34,
+          headGazeYaw: d.gazeYaw * 0.66,
           headGazePitch: d.gazePitch,
           headGazeTilt: d.gazeTilt,
-          wave: d.wave ? 1 : 0,
-          roll: -d.gazeYaw * 0.05,
-          pitch: d.gazePitch * 0.45,
+          rightWave: d.waveMode >= 1 ? 1 : 0,
+          leftWave: d.waveMode >= 2 ? 1 : 0,
+          roll: -d.gazeYaw * 0.04,
+          pitch: d.gazePitch * 0.3,
           dockName: d.name,
           inTransit: false,
         };
@@ -1316,12 +1199,13 @@ export default function SpaceScene() {
         z: -1.55 * arc,
         scale: (prev.scale + (next.scale - prev.scale) * s) * (1 - 0.14 * arc),
         baseYaw: prevBase + (nextBase - prevBase) * s,
-        bodyGazeYaw: gYaw * 0.45,
-        headGazeYaw: gYaw * 0.42 + Math.sign(dx) * 0.14 * arc,
-        headGazePitch: gPitch + 0.08 * arc,
+        bodyGazeYaw: gYaw * 0.34,
+        headGazeYaw: gYaw * 0.56 + Math.sign(dx) * 0.16 * arc,
+        headGazePitch: gPitch + 0.06 * arc,
         headGazeTilt: gTilt,
-        wave: 0,
-        roll: -Math.sign(dx) * 0.19 * arc,
+        rightWave: 0,
+        leftWave: 0,
+        roll: -Math.sign(dx) * 0.18 * arc,
         pitch: 0.12 * arc,
         dockName: "transit",
         inTransit: true,
@@ -1382,7 +1266,8 @@ export default function SpaceScene() {
       headYaw: initial.headGazeYaw,
       headPitch: initial.headGazePitch,
       headTilt: initial.headGazeTilt,
-      waveAmp: initial.wave,
+      rightWave: initial.rightWave,
+      leftWave: initial.leftWave,
       roll: initial.roll,
       pitch: initial.pitch,
       settleImpulse: 0,
@@ -1394,7 +1279,7 @@ export default function SpaceScene() {
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/astronaut.glb?v=2",
+      "/models/astronaut.glb?v=3",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
@@ -1413,29 +1298,49 @@ export default function SpaceScene() {
           -center.z * normalizeScale
         );
 
-        let hasRiggedSkeleton = false;
         model.traverse((obj) => {
           const bone = obj as THREE.Bone;
           if (bone.isBone) {
-            hasRiggedSkeleton = true;
-            if (!headBone && /head|neck/i.test(bone.name)) {
-              headBone = bone;
+            switch (bone.name) {
+              case "Hips":
+                bones.hips = bone;
+                break;
+              case "Spine":
+                bones.spine = bone;
+                break;
+              case "Head":
+                bones.head = bone;
+                break;
+              case "RightUpperArm":
+                bones.rUpperArm = bone;
+                break;
+              case "RightForeArm":
+                bones.rForeArm = bone;
+                break;
+              case "LeftUpperArm":
+                bones.lUpperArm = bone;
+                break;
+              case "LeftForeArm":
+                bones.lForeArm = bone;
+                break;
+              case "RightUpLeg":
+                bones.rUpLeg = bone;
+                break;
+              case "RightLeg":
+                bones.rLeg = bone;
+                break;
+              case "LeftUpLeg":
+                bones.lUpLeg = bone;
+                break;
+              case "LeftLeg":
+                bones.lLeg = bone;
+                break;
             }
           }
 
           const mesh = obj as THREE.Mesh;
           if (!mesh.isMesh) return;
-          if (mesh.geometry) {
-            mesh.geometry.computeBoundingBox();
-            if (mesh.geometry.boundingBox) {
-              const gCenter = new THREE.Vector3();
-              const gSize = new THREE.Vector3();
-              mesh.geometry.boundingBox.getCenter(gCenter);
-              mesh.geometry.boundingBox.getSize(gSize);
-              astroRigUniforms.uBoundsCenter.value.copy(gCenter);
-              astroRigUniforms.uBoundsHalf.value.copy(gSize).multiplyScalar(0.5);
-            }
-          }
+          mesh.frustumCulled = false;
 
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const mat of mats) {
@@ -1447,26 +1352,9 @@ export default function SpaceScene() {
           }
         });
 
-        // Apply zero-dependency procedural vertex soft-rig when using unrigged GLB
-        if (!hasRiggedSkeleton && !prefersReduced) {
-          for (const std of astroStdMaterials) {
-            attachProceduralAstroRig(std, astroRigUniforms);
-          }
-        }
-
-        const alignGroup = new THREE.Group();
-        alignGroup.add(model);
-        alignGroup.rotation.y = 0;
-
-        astroPivot.add(alignGroup);
+        astroPivot.add(model);
         loadedRoot = model;
         modelReady = true;
-
-        if (gltf.animations.length > 0 && !prefersReduced) {
-          mixer = new THREE.AnimationMixer(model);
-          const action = mixer.clipAction(gltf.animations[0]);
-          action.play();
-        }
 
         if (prefersReduced) {
           entryScale = 1;
@@ -1478,7 +1366,7 @@ export default function SpaceScene() {
       },
       undefined,
       () => {
-        // Keep procedural space environment active even if GLB fails
+        // Keep procedural space environment active if GLB fetch fails
       }
     );
 
@@ -1546,11 +1434,10 @@ export default function SpaceScene() {
 
       const dt = Math.min(Math.max(deltaTime / 1000, 0.001), 0.05);
       const posDamp = 1 - Math.exp(-7.2 * dt);
-      const bodyDamp = 1 - Math.exp(-4.0 * dt);
-      const headDamp = 1 - Math.exp(-8.8 * dt);
+      const bodyDamp = 1 - Math.exp(-4.4 * dt);
+      const headDamp = 1 - Math.exp(-9.0 * dt);
+      const waveDamp = 1 - Math.exp(-5.5 * dt);
       const slowDamp = 1 - Math.exp(-4.8 * dt);
-
-      if (mixer) mixer.update(dt);
 
       if (Math.abs(targetThemeMix - themeMix) > 0.001) {
         themeMix += (targetThemeMix - themeMix) * (1 - Math.exp(-6.5 * dt));
@@ -1570,14 +1457,12 @@ export default function SpaceScene() {
       pointer.smoothX += (pointer.x - pointer.smoothX) * slowDamp;
       pointer.smoothY += (pointer.y - pointer.smoothY) * slowDamp;
 
-      // Cursor curiosity fades smoothly back to section-reading focus after 2.4s idle
       const sinceMove = (performance.now() - pointer.lastMoveTs) / 1000;
       const targetAttention = pointer.lastMoveTs > 0 && sinceMove < 2.4 ? 1 : 0;
       pointer.attention += (targetAttention - pointer.attention) * (1 - Math.exp(-3.2 * dt));
 
       const target = resolveTargetPose();
 
-      // Detect arrival at a new section dock -> gentle landing settle nod
       if (target.dockName !== state.lastDock && !target.inTransit) {
         state.settleImpulse = 1.0;
         state.lastDock = target.dockName;
@@ -1595,54 +1480,52 @@ export default function SpaceScene() {
       state.scale += (target.scale - state.scale) * posDamp;
       state.baseYaw += (target.baseYaw - state.baseYaw) * posDamp;
 
-      // Compute live velocity for natural banking & RCS jetpack puffs
       const vx = (state.x - prevX) / dt;
       const vy = (state.y - prevY) / dt;
       const speed = Math.hypot(vx, vy);
 
-      // Compute relative pointer angle from astronaut's screen position so he glances right at cursor
       const { worldW, worldH } = getVisibleWorldBounds(0);
       const astroScreenX = state.x / Math.max(0.1, worldW / 2);
       const astroScreenY = -state.y / Math.max(0.1, worldH / 2);
       const relPtrX = THREE.MathUtils.clamp(pointer.smoothX - astroScreenX, -1.2, 1.2);
       const relPtrY = THREE.MathUtils.clamp(pointer.smoothY - astroScreenY, -1.2, 1.2);
 
-      // Periodic calm "check in with visitor -> back to reading section" micro-glance
-      const glanceCycle = Math.max(0, Math.sin(time * 0.55) - 0.65) / 0.35;
-      const sectionFocus = 1 - glanceCycle * 0.32;
+      // Periodic brief glance toward visitor, then smoothly back to studying the section
+      const glanceCycle = Math.max(0, Math.sin(time * 0.52) - 0.68) / 0.32;
+      const sectionFocus = 1 - glanceCycle * 0.34;
 
       const desiredBodyGazeYaw =
-        target.bodyGazeYaw * sectionFocus + relPtrX * 0.14 * pointer.attention;
+        target.bodyGazeYaw * sectionFocus + relPtrX * 0.1 * pointer.attention;
       const desiredHeadYaw = THREE.MathUtils.clamp(
         target.headGazeYaw * sectionFocus +
-          relPtrX * 0.22 * pointer.attention +
-          Math.sin(time * 0.72) * 0.045,
-        -0.32,
-        0.32
+          relPtrX * 0.28 * pointer.attention +
+          Math.sin(time * 0.72) * 0.04,
+        -0.55,
+        0.55
       );
       const desiredHeadPitch = THREE.MathUtils.clamp(
         target.headGazePitch +
-          relPtrY * 0.14 * pointer.attention +
-          Math.sin(state.settleImpulse * Math.PI) * 0.09 +
-          Math.sin(time * 1.15) * 0.025,
-        -0.18,
-        0.22
+          relPtrY * 0.16 * pointer.attention +
+          Math.sin(state.settleImpulse * Math.PI) * 0.08 +
+          Math.sin(time * 1.1) * 0.025,
+        -0.22,
+        0.26
       );
       const desiredHeadTilt = THREE.MathUtils.clamp(
-        target.headGazeTilt - relPtrX * 0.05 * pointer.attention + Math.cos(time * 0.9) * 0.025,
-        -0.12,
-        0.12
+        target.headGazeTilt - relPtrX * 0.06 * pointer.attention + Math.cos(time * 0.88) * 0.025,
+        -0.14,
+        0.14
       );
 
-      // Head leads quickly; torso follows with weightless zero-G lag
       state.headYaw += (desiredHeadYaw - state.headYaw) * headDamp;
       state.headPitch += (desiredHeadPitch - state.headPitch) * headDamp;
       state.headTilt += (desiredHeadTilt - state.headTilt) * headDamp;
       state.bodyGazeYaw += (desiredBodyGazeYaw - state.bodyGazeYaw) * bodyDamp;
-      state.waveAmp += (target.wave - state.waveAmp) * bodyDamp;
+      state.rightWave += (target.rightWave - state.rightWave) * waveDamp;
+      state.leftWave += (target.leftWave - state.leftWave) * waveDamp;
 
-      const bankRoll = THREE.MathUtils.clamp(-vx * 0.045, -0.22, 0.22);
-      const bankPitch = THREE.MathUtils.clamp(-vy * 0.025, -0.14, 0.14);
+      const bankRoll = THREE.MathUtils.clamp(-vx * 0.042, -0.2, 0.2);
+      const bankPitch = THREE.MathUtils.clamp(-vy * 0.022, -0.12, 0.12);
       state.roll += (target.roll + bankRoll - state.roll) * bodyDamp;
       state.pitch += (target.pitch + bankPitch - state.pitch) * bodyDamp;
 
@@ -1652,34 +1535,96 @@ export default function SpaceScene() {
         entrySpin += (0 - entrySpin) * introDamp;
       }
 
-      const bobY = Math.sin(time * 1.55) * 0.068;
-      const swayZ = Math.cos(time * 1.1) * 0.036;
+      const bobY = Math.sin(time * 1.55) * 0.065;
+      const swayZ = Math.cos(time * 1.1) * 0.032;
       const spinLift = Math.sin(Math.min(Math.PI, Math.abs(themeSpin) * 0.5)) * 0.08;
-      const settleDip = -Math.sin(state.settleImpulse * Math.PI) * 0.045;
+      const settleDip = -Math.sin(state.settleImpulse * Math.PI) * 0.04;
 
       astroPivot.position.set(
-        state.x + pointer.smoothX * 0.05,
-        state.y + bobY + spinLift + settleDip - pointer.smoothY * 0.035,
+        state.x + pointer.smoothX * 0.045,
+        state.y + bobY + spinLift + settleDip - pointer.smoothY * 0.03,
         state.z
       );
       astroPivot.rotation.set(
-        state.pitch + pointer.smoothY * 0.06 + spinLift * 0.65,
+        state.pitch + pointer.smoothY * 0.05 + spinLift * 0.6,
         state.baseYaw + state.bodyGazeYaw + entrySpin + themeSpin,
         state.roll + swayZ
       );
       astroPivot.scale.setScalar(state.scale * entryScale);
 
-      // Drive procedural soft-rig uniforms (or real Head bone if a rigged GLB is swapped in later)
-      astroRigUniforms.uTime.value = time;
-      astroRigUniforms.uHeadYaw.value = state.headYaw;
-      astroRigUniforms.uHeadPitch.value = state.headPitch;
-      astroRigUniforms.uHeadTilt.value = state.headTilt;
-      astroRigUniforms.uWaveAmp.value = state.waveAmp;
+      // =======================================================================
+      // REAL SKELETAL BONE ANIMATION (Zero Helmet Wobble + Hero/Footer Waving)
+      // =======================================================================
+      const transitBoost = Math.min(1, speed * 0.25);
+      const breath = Math.sin(time * 1.9) * 0.03;
 
-      if (headBone) {
-        headBone.rotation.y = state.headYaw;
-        headBone.rotation.x = state.headPitch;
-        headBone.rotation.z = state.headTilt;
+      if (bones.spine) {
+        bones.spine.rotation.set(
+          breath + state.headPitch * 0.18,
+          state.headYaw * 0.24,
+          Math.sin(time * 1.2) * 0.025
+        );
+      }
+
+      if (bones.head) {
+        bones.head.rotation.set(state.headPitch, state.headYaw * 0.78, state.headTilt);
+      }
+
+      // Right Arm (-X, viewer's left): waves cleanly at Hero & Footer, relaxes in zero-G at 01/02/03
+      const rw = state.rightWave;
+      const rIdleZ = -0.12 - Math.sin(time * 1.45) * 0.06 - transitBoost * 0.18;
+      const rWaveZ = -1.72 + Math.sin(time * 5.6) * 0.1;
+      if (bones.rUpperArm) {
+        bones.rUpperArm.rotation.set(
+          THREE.MathUtils.lerp(0.14 + Math.cos(time * 1.3) * 0.05, 0.28, rw),
+          THREE.MathUtils.lerp(0.04, 0.16, rw),
+          THREE.MathUtils.lerp(rIdleZ, rWaveZ, rw)
+        );
+      }
+      if (bones.rForeArm) {
+        const rForeWave = -0.22 + Math.sin(time * 5.6 - 0.55) * 0.36;
+        bones.rForeArm.rotation.set(
+          THREE.MathUtils.lerp(-0.22, 0.06, rw),
+          0,
+          THREE.MathUtils.lerp(-0.08, rForeWave, rw)
+        );
+      }
+
+      // Left Arm (+X, viewer's right): relaxed zero-G at Hero & 01/02/03, waves together at Footer
+      const lw = state.leftWave;
+      const lIdleZ = 0.12 + Math.sin(time * 1.45 + 1.2) * 0.06 + transitBoost * 0.18;
+      const lWaveZ = 1.72 - Math.sin(time * 5.6 + 0.6) * 0.1;
+      if (bones.lUpperArm) {
+        bones.lUpperArm.rotation.set(
+          THREE.MathUtils.lerp(0.14 + Math.sin(time * 1.3) * 0.05, 0.28, lw),
+          THREE.MathUtils.lerp(-0.04, -0.16, lw),
+          THREE.MathUtils.lerp(lIdleZ, lWaveZ, lw)
+        );
+      }
+      if (bones.lForeArm) {
+        const lForeWave = 0.22 - Math.sin(time * 5.6 + 0.05) * 0.36;
+        bones.lForeArm.rotation.set(
+          THREE.MathUtils.lerp(-0.22, 0.06, lw),
+          0,
+          THREE.MathUtils.lerp(0.08, lForeWave, lw)
+        );
+      }
+
+      // Weightless Zero-G Legs (gentle opposing float + soft knee bend)
+      const legSwing = 0.11 + transitBoost * 0.12;
+      const rPhase = Math.sin(time * 1.6);
+      const lPhase = Math.sin(time * 1.6 + Math.PI);
+      if (bones.rUpLeg) {
+        bones.rUpLeg.rotation.set(-0.14 + rPhase * legSwing, 0, -0.04);
+      }
+      if (bones.rLeg) {
+        bones.rLeg.rotation.set(0.24 - rPhase * (legSwing * 0.9), 0, 0);
+      }
+      if (bones.lUpLeg) {
+        bones.lUpLeg.rotation.set(-0.14 + lPhase * legSwing, 0, 0.04);
+      }
+      if (bones.lLeg) {
+        bones.lLeg.rotation.set(0.24 - lPhase * (legSwing * 0.9), 0, 0);
       }
 
       // Emit subtle cold-gas RCS jetpack puffs during rapid orbital burns
@@ -1788,7 +1733,6 @@ export default function SpaceScene() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", onResize);
 
-      mixer?.stopAllAction();
       envTarget.dispose();
       disposableTextures.forEach((t) => t.dispose());
       disposableGeometries.forEach((g) => g.dispose());
