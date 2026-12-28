@@ -92,3 +92,5 @@ kbd,
     scroll-behavior: auto;
   }
 }
+
+img[src="/logo.svg"] { user-select: none; -webkit-user-drag: none; }
