@@ -134,7 +134,7 @@ export default function App() {
   }, [selectedProject, paletteOpen]);
 
   return (
-    <div ref={rootRef} className="relative min-h-screen overflow-x-clip text-[#F4F4F5]">
+    <div ref={rootRef} className="relative min-h-screen overflow-x-clip text-ink">
       <Suspense fallback={null}>
         <SpaceScene />
       </Suspense>
@@ -144,7 +144,7 @@ export default function App() {
         <main>
           <Hero />
 
-          <section id="systems" className="reveal-section border-b border-white/[0.08] py-16 sm:py-24">
+          <section id="systems" className="reveal-section border-b border-line py-16 sm:py-24">
             <div className="mx-auto max-w-6xl px-6 sm:px-8">
               {/* 01 Alternating Open Stage (Left = Open Astronaut Dock, Right = Wrapped Copy) */}
               <div className="grid items-center gap-8 pb-12 lg:grid-cols-12 lg:gap-10">
@@ -155,26 +155,26 @@ export default function App() {
                 >
                   <span
                     aria-hidden="true"
-                    className="select-none font-mono text-7xl font-medium tabular text-white/[0.05] sm:text-8xl"
+                    className="select-none font-mono text-7xl font-medium tabular text-ghost sm:text-8xl"
                   >
                     01
                   </span>
                 </div>
 
                 <div className="min-w-0 lg:col-span-7">
-                  <p className="font-mono text-xs text-[#E59A3C]">
+                  <p className="font-mono text-xs text-accent">
                     Selected production builds
                   </p>
-                  <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-[-0.02em] text-[#F4F4F5] sm:text-4xl">
+                  <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">
                     Shipped software and AI systems
                   </h2>
-                  <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#A1A1AA] sm:text-base">
+                  <p className="mt-3 max-w-lg text-sm leading-relaxed text-ink-secondary sm:text-base">
                     Flagship full-stack and local-first desktop cryptography builds, followed by deterministic media and serverless automation pipelines.
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-[16px] border border-white/[0.08] bg-[#090A0E]/82 px-5 backdrop-blur-md sm:px-8">
+              <div className="rounded-[16px] border border-line stratosphere-panel bg-panel/85 px-5 backdrop-blur-md sm:px-8">
                 {flagshipProjects.map((project, idx) => (
                   <FlagshipRow
                     key={project.id}

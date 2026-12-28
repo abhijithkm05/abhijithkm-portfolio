@@ -50,22 +50,22 @@ export default function CaseStudyModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${project.name} case study`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-3 backdrop-blur-sm sm:p-6"
       onClick={onClose}
     >
       <div
-        data-lenis-prevent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[16px] border border-white/[0.12] bg-[#0F0F12] p-5 sm:p-8"
+        data-lenis-prevent className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-[16px] border border-line-mid bg-card p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div className="flex items-start justify-between gap-4 border-b border-line pb-5">
           <div className="min-w-0">
-            <p className="font-mono text-xs text-[#71717A]">
+            <p className="font-mono text-xs text-ink-muted">
               {project.category} · {project.buildTag}
             </p>
-            <h2 className="mt-1.5 break-words text-2xl font-semibold tracking-[-0.02em] text-[#F4F4F5] sm:text-3xl">
+            <h2 className="mt-1.5 break-words text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">
               {project.name}
             </h2>
-            <p className="mt-1.5 text-sm text-[#A1A1AA]">{project.tagline}</p>
+            <p className="mt-1.5 text-sm text-ink-secondary">{project.tagline}</p>
 
             {(project.liveUrl || project.secondaryLiveUrl) && (
               <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -74,7 +74,7 @@ export default function CaseStudyModal({
                     href={project.liveUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#F4F4F5] px-3.5 py-2 text-xs font-medium text-[#0B0B0D] transition-opacity hover:opacity-90"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-btn-primary px-3.5 py-2 text-xs font-medium text-on-primary transition-opacity hover:opacity-90"
                   >
                     <span>Open live product</span>
                     <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
@@ -85,10 +85,10 @@ export default function CaseStudyModal({
                     href={project.secondaryLiveUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-[#A1A1AA] transition-colors hover:text-[#F4F4F5]"
+                    className="inline-flex items-center gap-1 text-xs text-ink-secondary transition-colors hover:text-ink"
                   >
                     <span>{project.secondaryLiveLabel || "Secondary live"}</span>
-                    <ArrowUpRight className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
+                    <ArrowUpRight className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
                   </a>
                 )}
               </div>
@@ -99,13 +99,13 @@ export default function CaseStudyModal({
             type="button"
             onClick={onClose}
             aria-label="Close case study"
-            className="shrink-0 cursor-pointer rounded-[8px] border border-white/[0.08] bg-[#18181C] p-2 text-[#A1A1AA] transition-colors hover:border-white/[0.16] hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C]"
+            className="shrink-0 cursor-pointer rounded-[8px] border border-line bg-hover p-2 text-ink-secondary transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2 border-b border-white/[0.08] pb-4">
+        <div className="mt-5 flex flex-wrap gap-2 border-b border-line pb-4">
           {(
             [
               ["overview", "Overview and proof"],
@@ -117,10 +117,10 @@ export default function CaseStudyModal({
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`cursor-pointer rounded-[8px] border px-3 py-1.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E59A3C] ${
+              className={`cursor-pointer rounded-[8px] border px-3 py-1.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                 tab === key
-                  ? "border-[#E59A3C]/50 bg-[#E59A3C]/10 text-[#F4F4F5]"
-                  : "border-white/[0.08] bg-[#121215] text-[#A1A1AA] hover:border-white/[0.16] hover:text-[#F4F4F5]"
+                  ? "border-accent/50 bg-accent/10 text-ink"
+                  : "border-line bg-elevated text-ink-secondary hover:border-line-strong hover:text-ink"
               }`}
             >
               {label}
@@ -132,8 +132,8 @@ export default function CaseStudyModal({
           {tab === "overview" && (
             <>
               {project.demoVideoUrl && (
-                <div className="rounded-[12px] border border-white/[0.08] bg-[#0B0B0D] p-4">
-                  <p className="font-mono text-xs text-[#A1A1AA]">
+                <div className="rounded-[12px] border border-line bg-surface p-4">
+                  <p className="font-mono text-xs text-ink-secondary">
                     Product walkthrough
                   </p>
                   <video
@@ -142,36 +142,36 @@ export default function CaseStudyModal({
                     controls
                     playsInline
                     preload="metadata"
-                    className="mt-3 aspect-video w-full rounded-[8px] border border-white/[0.08]"
+                    className="mt-3 aspect-video w-full rounded-[8px] border border-line"
                   />
                 </div>
               )}
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="min-w-0 rounded-[12px] border border-white/[0.08] bg-[#121215] p-5">
-                  <h3 className="text-xs font-medium text-[#A1A1AA]">Problem</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">
+                <div className="min-w-0 rounded-[12px] border border-line bg-elevated p-5">
+                  <h3 className="text-xs font-medium text-ink-secondary">Problem</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-body">
                     {project.problem}
                   </p>
                 </div>
-                <div className="min-w-0 rounded-[12px] border border-white/[0.08] bg-[#121215] p-5">
-                  <h3 className="text-xs font-medium text-[#A1A1AA]">
+                <div className="min-w-0 rounded-[12px] border border-line bg-elevated p-5">
+                  <h3 className="text-xs font-medium text-ink-secondary">
                     Engineered solution
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">
+                  <p className="mt-2 text-sm leading-relaxed text-ink-body">
                     {project.solution}
                   </p>
                 </div>
               </div>
 
               <div>
-                <h3 className="text-xs font-medium text-[#A1A1AA]">
+                <h3 className="text-xs font-medium text-ink-secondary">
                   Production proof and highlights
                 </h3>
-                <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-[#D4D4D8]">
+                <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-ink-body">
                   {project.highlights.map((hl) => (
                     <li key={hl} className="flex gap-3">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E59A3C]" />
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
                       <span>{hl}</span>
                     </li>
                   ))}
@@ -183,40 +183,40 @@ export default function CaseStudyModal({
           {tab === "architecture" && (
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-medium text-[#A1A1AA]">
+                <h3 className="text-xs font-medium text-ink-secondary">
                   Runtime topology
                 </h3>
                 <button
                   type="button"
                   onClick={handleCopyArch}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-white/[0.08] bg-[#121215] px-2.5 py-1.5 font-mono text-xs text-[#A1A1AA] transition-colors hover:border-white/[0.16] hover:text-[#F4F4F5]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-line bg-elevated px-2.5 py-1.5 font-mono text-xs text-ink-secondary transition-colors hover:border-line-strong hover:text-ink"
                 >
                   {copiedArch ? (
                     <>
-                      <Check className="h-4 w-4 text-[#22C55E]" strokeWidth={1.5} />
+                      <Check className="h-4 w-4 text-status-ok" strokeWidth={1.5} />
                       <span>Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-4 w-4 text-[#71717A]" strokeWidth={1.5} />
+                      <Copy className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
                       <span>Copy diagram</span>
                     </>
                   )}
                 </button>
               </div>
-              <pre className="mt-3 overflow-x-auto rounded-[12px] border border-white/[0.08] bg-[#0B0B0D] p-4 font-mono text-xs leading-relaxed text-[#D4D4D8]">
+              <pre className="mt-3 overflow-x-auto rounded-[12px] border border-line bg-surface p-4 font-mono text-xs leading-relaxed text-ink-body">
                 {project.architectureAscii}
               </pre>
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 {project.cardPipeline.map((step, idx) => (
                   <div
                     key={step.stage}
-                    className="min-w-0 rounded-[10px] border border-white/[0.08] bg-[#121215] p-4"
+                    className="min-w-0 rounded-[10px] border border-line bg-elevated p-4"
                   >
-                    <p className="font-mono text-xs tabular text-[#E59A3C]">
+                    <p className="font-mono text-xs tabular text-accent">
                       0{idx + 1} · {step.stage}
                     </p>
-                    <p className="mt-1.5 font-mono text-xs leading-relaxed text-[#D4D4D8]">
+                    <p className="mt-1.5 font-mono text-xs leading-relaxed text-ink-body">
                       {step.detail}
                     </p>
                   </div>
@@ -226,16 +226,16 @@ export default function CaseStudyModal({
           )}
 
           {tab === "tradeoffs" && (
-            <div className="divide-y divide-white/[0.08] rounded-[12px] border border-white/[0.08] bg-[#121215]">
+            <div className="divide-y divide-line rounded-[12px] border border-line bg-elevated">
               {project.tradeoffs.map((item) => (
                 <div key={item.decision} className="p-5">
-                  <p className="text-sm font-medium text-[#F4F4F5]">{item.decision}</p>
-                  <p className="mt-2 text-sm leading-relaxed text-[#D4D4D8]">
-                    <span className="font-mono text-xs text-[#E59A3C]">Why: </span>
+                  <p className="text-sm font-medium text-ink">{item.decision}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-body">
+                    <span className="font-mono text-xs text-accent">Why: </span>
                     {item.why}
                   </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#A1A1AA]">
-                    <span className="font-mono text-xs text-[#71717A]">Trade-off: </span>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+                    <span className="font-mono text-xs text-ink-muted">Trade-off: </span>
                     {item.tradeoff}
                   </p>
                 </div>
@@ -243,13 +243,13 @@ export default function CaseStudyModal({
             </div>
           )}
 
-          <div className="border-t border-white/[0.08] pt-5">
-            <div className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs tabular text-[#F4F4F5]">
+          <div className="border-t border-line pt-5">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs tabular text-ink">
               {project.metrics.map((m) => (
                 <span key={m}>{m}</span>
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 font-mono text-xs text-[#71717A]">
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 font-mono text-xs text-ink-muted">
               {project.stack.map((tech) => (
                 <span key={tech}>{tech}</span>
               ))}

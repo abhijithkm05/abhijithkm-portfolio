@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import gsap from "gsap";
+import { getTheme, type ThemeMode } from "../utils/theme";
 
 interface DockMetrics {
   index: number;
@@ -67,11 +68,15 @@ export default function SpaceScene() {
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isMobileInit = window.innerWidth < 768;
+    let currentTheme: ThemeMode = getTheme();
+    let targetThemeMix = currentTheme === "light" ? 1 : 0;
+    let themeMix = targetThemeMix;
+    let themeSpin = 0;
 
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = currentTheme === "light" ? 0.96 : 1.08;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.domElement.style.display = "block";
@@ -97,6 +102,13 @@ export default function SpaceScene() {
     );
     camera.position.set(0, 0, 6.2);
 
+    const keyDarkColor = new THREE.Color(0xffffff);
+    const keyLightColor = new THREE.Color(0xfffbeb);
+    const fillDarkColor = new THREE.Color(0xdbeafe);
+    const fillLightColor = new THREE.Color(0x94a3b8);
+    const rimDarkColor = new THREE.Color(0xe59a3c);
+    const rimLightColor = new THREE.Color(0xa84b08);
+
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
     keyLight.position.set(4.2, 5.2, 6.8);
 
@@ -108,15 +120,50 @@ export default function SpaceScene() {
 
     scene.add(keyLight, softFill, warmRim);
 
-    // 3-layer circular-sprite parallax starfield
+    // 3-layer circular-sprite parallax starfield -> adapts to Stratosphere celestial chart dots
     const starTexture = createStarSpriteTexture();
     const starConfigs = [
-      { count: isMobileInit ? 420 : 950, size: 0.05, color: 0xa1a1aa, opacity: 0.42, spreadZ: [-28, -14] as const, speed: 1.9 },
-      { count: isMobileInit ? 280 : 620, size: 0.08, color: 0xf4f4f5, opacity: 0.7, spreadZ: [-15, -6] as const, speed: 4.2 },
-      { count: isMobileInit ? 120 : 240, size: 0.11, color: 0xe59a3c, opacity: 0.58, spreadZ: [-9, -3] as const, speed: 7.2 },
+      {
+        count: isMobileInit ? 420 : 950,
+        size: 0.05,
+        darkColor: new THREE.Color(0xa1a1aa),
+        lightColor: new THREE.Color(0x64748b),
+        darkOpacity: 0.42,
+        lightOpacity: 0.3,
+        spreadZ: [-28, -14] as const,
+        speed: 1.9,
+      },
+      {
+        count: isMobileInit ? 280 : 620,
+        size: 0.08,
+        darkColor: new THREE.Color(0xf4f4f5),
+        lightColor: new THREE.Color(0x334155),
+        darkOpacity: 0.7,
+        lightOpacity: 0.36,
+        spreadZ: [-15, -6] as const,
+        speed: 4.2,
+      },
+      {
+        count: isMobileInit ? 120 : 240,
+        size: 0.11,
+        darkColor: new THREE.Color(0xe59a3c),
+        lightColor: new THREE.Color(0xa84b08),
+        darkOpacity: 0.58,
+        lightOpacity: 0.44,
+        spreadZ: [-9, -3] as const,
+        speed: 7.2,
+      },
     ];
 
-    const starLayers: { points: THREE.Points; speed: number }[] = [];
+    const starLayers: {
+      points: THREE.Points;
+      mat: THREE.PointsMaterial;
+      speed: number;
+      darkColor: THREE.Color;
+      lightColor: THREE.Color;
+      darkOpacity: number;
+      lightOpacity: number;
+    }[] = [];
     const disposableGeometries: THREE.BufferGeometry[] = [];
     const disposableMaterials: THREE.Material[] = [];
 
@@ -133,39 +180,52 @@ export default function SpaceScene() {
 
       const mat = new THREE.PointsMaterial({
         size: cfg.size,
-        color: cfg.color,
+        color: currentTheme === "light" ? cfg.lightColor.clone() : cfg.darkColor.clone(),
         map: starTexture ?? undefined,
         transparent: true,
-        opacity: cfg.opacity,
+        opacity: currentTheme === "light" ? cfg.lightOpacity : cfg.darkOpacity,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: currentTheme === "light" ? THREE.NormalBlending : THREE.AdditiveBlending,
       });
 
       const points = new THREE.Points(geo, mat);
       scene.add(points);
-      starLayers.push({ points, speed: cfg.speed });
+      starLayers.push({
+        points,
+        mat,
+        speed: cfg.speed,
+        darkColor: cfg.darkColor,
+        lightColor: cfg.lightColor,
+        darkOpacity: cfg.darkOpacity,
+        lightOpacity: cfg.lightOpacity,
+      });
       disposableGeometries.push(geo);
       disposableMaterials.push(mat);
     }
 
-    // Subtle matte orbital trajectory rings
+    // Matte orbital trajectory rings -> crisp technical flight diagram vectors in Stratosphere
     const ringGroup = new THREE.Group();
     ringGroup.position.set(0, 0, -5.0);
 
+    const outerRingDark = new THREE.Color(0xf4f4f5);
+    const outerRingLight = new THREE.Color(0x0f172a);
+    const innerRingDark = new THREE.Color(0xe59a3c);
+    const innerRingLight = new THREE.Color(0xa84b08);
+
     const outerRingGeo = new THREE.TorusGeometry(4.6, 0.007, 8, 128);
     const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0xf4f4f5,
+      color: currentTheme === "light" ? outerRingLight.clone() : outerRingDark.clone(),
       transparent: true,
-      opacity: 0.08,
+      opacity: currentTheme === "light" ? 0.11 : 0.08,
     });
     const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
     outerRing.rotation.set(1.2, 0.3, 0.12);
 
     const innerRingGeo = new THREE.TorusGeometry(3.3, 0.008, 8, 128);
     const innerRingMat = new THREE.MeshBasicMaterial({
-      color: 0xe59a3c,
+      color: currentTheme === "light" ? innerRingLight.clone() : innerRingDark.clone(),
       transparent: true,
-      opacity: 0.14,
+      opacity: currentTheme === "light" ? 0.24 : 0.14,
     });
     const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
     innerRing.rotation.set(1.38, -0.4, 0.35);
@@ -183,10 +243,47 @@ export default function SpaceScene() {
     let disposed = false;
     let modelReady = false;
     let entryScale = 0.001;
-    // Smooth entrance spin from -270 deg down to 0 so it rotates and faces the screen on show-up
     let entrySpin = prefersReduced ? 0 : -Math.PI * 1.5;
     let loadedRoot: THREE.Object3D | null = null;
+    const astroStdMaterials: THREE.MeshStandardMaterial[] = [];
     let mixer: THREE.AnimationMixer | null = null;
+
+    const applySceneTheme = (mix: number, isLightBlend: boolean) => {
+      renderer.toneMappingExposure = 1.08 + (0.96 - 1.08) * mix;
+
+      keyLight.color.lerpColors(keyDarkColor, keyLightColor, mix);
+      keyLight.intensity = 1.6 + (1.85 - 1.6) * mix;
+
+      softFill.color.lerpColors(fillDarkColor, fillLightColor, mix);
+      softFill.intensity = 0.7 + (0.36 - 0.7) * mix;
+
+      warmRim.color.lerpColors(rimDarkColor, rimLightColor, mix);
+      warmRim.intensity = 1.45 + (1.2 - 1.45) * mix;
+
+      const envInt = 0.95 + (0.62 - 0.95) * mix;
+      for (const m of astroStdMaterials) {
+        m.envMapIntensity = envInt;
+      }
+
+      const targetBlend = isLightBlend ? THREE.NormalBlending : THREE.AdditiveBlending;
+      for (const layer of starLayers) {
+        layer.mat.color.lerpColors(layer.darkColor, layer.lightColor, mix);
+        layer.mat.opacity =
+          layer.darkOpacity + (layer.lightOpacity - layer.darkOpacity) * mix;
+        if (layer.mat.blending !== targetBlend) {
+          layer.mat.blending = targetBlend;
+          layer.mat.needsUpdate = true;
+        }
+      }
+
+      outerRingMat.color.lerpColors(outerRingDark, outerRingLight, mix);
+      outerRingMat.opacity = 0.08 + (0.11 - 0.08) * mix;
+
+      innerRingMat.color.lerpColors(innerRingDark, innerRingLight, mix);
+      innerRingMat.opacity = 0.14 + (0.24 - 0.14) * mix;
+    };
+
+    applySceneTheme(themeMix, currentTheme === "light");
 
     let dockElements: HTMLElement[] = [];
     const refreshDocks = () => {
@@ -238,7 +335,6 @@ export default function SpaceScene() {
       const measured = dockElements.map((el, idx) => measureDock(el, idx, worldW, worldH));
       const visible = measured.filter((m) => m.onScreen);
 
-      // Every dock lands on index * 2*PI + subtle yaw => always rotates cleanly to face the screen
       if (visible.length === 1) {
         const d = visible[0];
         return {
@@ -279,7 +375,6 @@ export default function SpaceScene() {
         };
       }
 
-      // Cruising between docks: smooth 360-deg orbital spin from prev dock -> next dock, landing facing screen
       let prev = measured[0];
       let next = measured[measured.length - 1];
       for (let i = 0; i < measured.length - 1; i++) {
@@ -367,7 +462,8 @@ export default function SpaceScene() {
           for (const mat of mats) {
             const std = mat as THREE.MeshStandardMaterial;
             if (std && "envMapIntensity" in std) {
-              std.envMapIntensity = 0.95;
+              std.envMapIntensity = currentTheme === "light" ? 0.62 : 0.95;
+              astroStdMaterials.push(std);
             }
           }
         });
@@ -401,6 +497,23 @@ export default function SpaceScene() {
       }
     );
 
+    const onThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ theme: ThemeMode; spin?: boolean }>).detail;
+      currentTheme = detail?.theme ?? getTheme();
+      targetThemeMix = currentTheme === "light" ? 1 : 0;
+
+      if (detail?.spin && !prefersReduced) {
+        // Smooth 360-deg zero-G roll (clockwise for Stratosphere sunrise, counter-clockwise for Deep Space)
+        themeSpin += currentTheme === "light" ? Math.PI * 2 : -Math.PI * 2;
+      }
+
+      if (prefersReduced) {
+        themeMix = targetThemeMix;
+        applySceneTheme(themeMix, currentTheme === "light");
+        renderer.render(scene, camera);
+      }
+    };
+
     const pointer = { x: 0, y: 0, smoothX: 0, smoothY: 0 };
     let smoothScrollProgress = 0;
 
@@ -428,6 +541,7 @@ export default function SpaceScene() {
       }
     };
 
+    window.addEventListener("akm-theme-change", onThemeChange);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("resize", onResize);
 
@@ -439,6 +553,17 @@ export default function SpaceScene() {
       const slowDamp = 1 - Math.exp(-5.0 * dt);
 
       if (mixer) mixer.update(dt);
+
+      if (Math.abs(targetThemeMix - themeMix) > 0.001) {
+        themeMix += (targetThemeMix - themeMix) * (1 - Math.exp(-6.5 * dt));
+        applySceneTheme(themeMix, themeMix > 0.45);
+      }
+
+      if (Math.abs(themeSpin) > 0.001) {
+        themeSpin += (0 - themeSpin) * (1 - Math.exp(-4.2 * dt));
+      } else {
+        themeSpin = 0;
+      }
 
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const targetProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
@@ -465,15 +590,16 @@ export default function SpaceScene() {
       const bobY = Math.sin(time * 1.55) * 0.07;
       const swayZ = Math.cos(time * 1.1) * 0.04;
       const subtleLookY = Math.sin(time * 0.85) * 0.08;
+      const spinLift = Math.sin(Math.min(Math.PI, Math.abs(themeSpin) * 0.5)) * 0.08;
 
       astroPivot.position.set(
         state.x + pointer.smoothX * 0.06,
-        state.y + bobY - pointer.smoothY * 0.04,
+        state.y + bobY + spinLift - pointer.smoothY * 0.04,
         state.z
       );
       astroPivot.rotation.set(
-        state.pitch + pointer.smoothY * 0.1,
-        state.yaw + entrySpin + subtleLookY + pointer.smoothX * 0.24,
+        state.pitch + pointer.smoothY * 0.1 + spinLift * 0.7,
+        state.yaw + entrySpin + themeSpin + subtleLookY + pointer.smoothX * 0.24,
         state.roll + swayZ
       );
       astroPivot.scale.setScalar(state.scale * entryScale);
@@ -501,6 +627,7 @@ export default function SpaceScene() {
     return () => {
       disposed = true;
       gsap.ticker.remove(tick);
+      window.removeEventListener("akm-theme-change", onThemeChange);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", onResize);
 

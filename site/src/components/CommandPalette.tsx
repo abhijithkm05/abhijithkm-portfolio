@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, Copy, CornerDownLeft, Mail, Search, Terminal, X } from "lucide-react";
+import { ArrowUpRight, Check, Copy, CornerDownLeft, Mail, Moon, Search, Sun, Terminal, X } from "lucide-react";
 import { PROFILE } from "../data/profile";
 import { PROJECTS, type ProjectEntry } from "../data/projects";
+import { toggleTheme, useTheme } from "../utils/theme";
 
 interface CommandItem {
   id: string;
-  group: "Case studies" | "Sections" | "Links" | "Contact";
+  group: "Case studies" | "Sections" | "Links" | "Contact" | "Appearance";
   title: string;
   subtitle: string;
   keywords: string;
@@ -27,6 +28,7 @@ export default function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const theme = useTheme();
   const inputRef = useRef<HTMLInputElement>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -77,6 +79,19 @@ export default function CommandPalette({
         subtitle: "Off the clock personal craft",
         keywords: "beyond code creative video 4k grading 3d",
         run: () => scrollTo("#beyond-code"),
+      },
+    ];
+
+    const appearanceItems: CommandItem[] = [
+      {
+        id: "appearance-toggle-theme",
+        group: "Appearance",
+        title: theme === "dark" ? "Switch to Stratosphere (light)" : "Switch to Deep Space (dark)",
+        subtitle: theme === "dark" ? "ISS daylight palette + orbital roll" : "Matte graphite space palette",
+        keywords: "theme light dark stratosphere space eclipse mode appearance sun moon",
+        run: () => {
+          toggleTheme(null);
+        },
       },
     ];
 
@@ -174,8 +189,8 @@ export default function CommandPalette({
       },
     ];
 
-    return [...projectItems, ...navItems, ...contactItems, ...extItems];
-  }, [onClose, onSelectProject]);
+    return [...projectItems, ...navItems, ...appearanceItems, ...contactItems, ...extItems];
+  }, [onClose, onSelectProject, theme]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -242,15 +257,15 @@ export default function CommandPalette({
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-20 backdrop-blur-sm sm:pt-28"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-overlay px-4 pt-20 backdrop-blur-sm sm:pt-28"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-[14px] border border-white/[0.12] bg-[#0F0F12]"
+        className="stratosphere-panel w-full max-w-xl overflow-hidden rounded-[14px] border border-line-mid bg-card"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-white/[0.08] px-4 py-3.5">
-          <Search className="h-4 w-4 shrink-0 text-[#71717A]" strokeWidth={1.5} />
+        <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
+          <Search className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
           <input
             ref={inputRef}
             type="text"
@@ -259,14 +274,14 @@ export default function CommandPalette({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Search projects, stack, or hello@abhijithkm.com"
-            className="w-full bg-transparent text-sm text-[#F4F4F5] placeholder-[#71717A] focus:outline-none"
+            placeholder="Search projects, theme, or hello@abhijithkm.com"
+            className="w-full bg-transparent text-sm text-ink placeholder-ink-muted focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="cursor-pointer rounded-[6px] border border-white/[0.08] p-1 text-[#A1A1AA] hover:text-[#F4F4F5]"
+            className="cursor-pointer rounded-[6px] border border-line p-1 text-ink-secondary hover:text-ink"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -274,7 +289,7 @@ export default function CommandPalette({
 
         <div data-lenis-prevent className="max-h-[55vh] overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <p className="px-3 py-8 text-center font-mono text-xs text-[#71717A]">
+            <p className="px-3 py-8 text-center font-mono text-xs text-ink-muted">
               No matches found
             </p>
           ) : (
@@ -292,44 +307,56 @@ export default function CommandPalette({
                     if (!item.keepOpen) onClose();
                   }}
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-left transition-colors ${
-                    active ? "bg-[#18181C] text-[#F4F4F5]" : "text-[#A1A1AA] hover:bg-[#121215]"
+                    active ? "bg-hover text-ink" : "text-ink-secondary hover:bg-elevated"
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    {item.id === "contact-copy-email" ? (
+                    {item.id === "appearance-toggle-theme" ? (
+                      theme === "dark" ? (
+                        <Sun
+                          className={`h-4 w-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`}
+                          strokeWidth={1.5}
+                        />
+                      ) : (
+                        <Moon
+                          className={`h-4 w-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`}
+                          strokeWidth={1.5}
+                        />
+                      )
+                    ) : item.id === "contact-copy-email" ? (
                       isCopiedRow ? (
-                        <Check className="h-4 w-4 shrink-0 text-[#22C55E]" strokeWidth={1.5} />
+                        <Check className="h-4 w-4 shrink-0 text-status-ok" strokeWidth={1.5} />
                       ) : (
                         <Copy
-                          className={`h-4 w-4 shrink-0 ${active ? "text-[#E59A3C]" : "text-[#71717A]"}`}
+                          className={`h-4 w-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`}
                           strokeWidth={1.5}
                         />
                       )
                     ) : item.id === "contact-gmail" || item.id === "contact-send-email" ? (
                       <Mail
-                        className={`h-4 w-4 shrink-0 ${active ? "text-[#E59A3C]" : "text-[#71717A]"}`}
+                        className={`h-4 w-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`}
                         strokeWidth={1.5}
                       />
                     ) : item.group === "Links" ? (
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[#71717A]" strokeWidth={1.5} />
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
                     ) : (
                       <Terminal
-                        className={`h-4 w-4 shrink-0 ${active ? "text-[#E59A3C]" : "text-[#71717A]"}`}
+                        className={`h-4 w-4 shrink-0 ${active ? "text-accent" : "text-ink-muted"}`}
                         strokeWidth={1.5}
                       />
                     )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#F4F4F5]">
+                      <p className="truncate text-sm font-medium text-ink">
                         {isCopiedRow ? "Copied to clipboard" : item.title}
                       </p>
-                      <p className="truncate font-mono text-xs text-[#71717A]">
+                      <p className="truncate font-mono text-xs text-ink-muted">
                         {item.subtitle}
                       </p>
                     </div>
                   </div>
                   <span
                     className={`shrink-0 font-mono text-[11px] ${
-                      isCopiedRow ? "text-[#22C55E]" : "text-[#71717A]"
+                      isCopiedRow ? "text-status-ok" : "text-ink-muted"
                     }`}
                   >
                     {isCopiedRow ? "Copied" : item.group}
@@ -340,7 +367,7 @@ export default function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/[0.08] bg-[#0B0B0D] px-4 py-2 font-mono text-[11px] text-[#71717A]">
+        <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2 font-mono text-[11px] text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
             <CornerDownLeft className="h-4 w-4" strokeWidth={1.5} />
             <span>Enter to open</span>

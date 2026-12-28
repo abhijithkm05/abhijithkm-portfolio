@@ -1,17 +1,110 @@
 @import "tailwindcss";
 
-:root {
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-nav: var(--bg-nav);
+  --color-panel: var(--bg-panel);
+  --color-surface: var(--bg-surface);
+  --color-card: var(--bg-card);
+  --color-elevated: var(--bg-elevated);
+  --color-hover: var(--bg-hover);
+  --color-overlay: var(--bg-overlay);
+  --color-badge: var(--logo-badge-bg);
+  --color-badge-rim: var(--logo-badge-border);
+
+  --color-ink: var(--text-primary);
+  --color-ink-strong: var(--text-strong);
+  --color-ink-body: var(--text-body);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-ink-faint: var(--text-faint);
+  --color-ghost: var(--text-ghost);
+
+  --color-line-subtle: var(--border-subtle);
+  --color-line: var(--border-hairline);
+  --color-line-mid: var(--border-mid);
+  --color-line-strong: var(--border-strong);
+
+  --color-accent: var(--accent-amber);
+  --color-status-ok: var(--accent-green);
+  --color-btn-primary: var(--btn-primary-bg);
+  --color-on-primary: var(--btn-primary-text);
+}
+
+:root,
+html.dark {
   color-scheme: dark;
   --bg-canvas: #050608;
-  --bg-surface: #0e0f13;
-  --bg-elevated: #16171d;
-  --border-hairline: rgba(244, 244, 245, 0.08);
-  --border-strong: rgba(244, 244, 245, 0.16);
+  --bg-nav: #06070a;
+  --bg-panel: #090a0e;
+  --bg-surface: #0d0e12;
+  --bg-card: #0f0f12;
+  --bg-elevated: #121215;
+  --bg-hover: #18181c;
+  --bg-overlay: rgba(0, 0, 0, 0.78);
+  --logo-badge-bg: #0b0b0d;
+  --logo-badge-border: rgba(229, 154, 60, 0.28);
+
   --text-primary: #f4f4f5;
+  --text-strong: #ffffff;
+  --text-body: #d4d4d8;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
+  --text-faint: #52525b;
+  --text-ghost: rgba(255, 255, 255, 0.05);
+
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-mid: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
   --accent-amber: #e59a3c;
+  --accent-green: #22c55e;
+  --btn-primary-bg: #f4f4f5;
+  --btn-primary-text: #0b0b0d;
+
+  --scrollbar-thumb: rgba(244, 244, 245, 0.14);
+  --scrollbar-thumb-hover: rgba(244, 244, 245, 0.28);
+  --scrollbar-track: #0b0b0f;
+  --panel-shadow: none;
   --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.light {
+  color-scheme: light;
+  --bg-canvas: #ebf0f6;
+  --bg-nav: #f4f7fb;
+  --bg-panel: #ffffff;
+  --bg-surface: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --logo-badge-bg: #0f172a;
+  --logo-badge-border: rgba(15, 23, 42, 0.2);
+
+  --text-primary: #0f172a;
+  --text-strong: #020617;
+  --text-body: #334155;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-faint: #94a3b8;
+  --text-ghost: rgba(15, 23, 42, 0.065);
+
+  --border-subtle: rgba(15, 23, 42, 0.07);
+  --border-hairline: rgba(15, 23, 42, 0.11);
+  --border-mid: rgba(15, 23, 42, 0.16);
+  --border-strong: rgba(15, 23, 42, 0.28);
+
+  --accent-amber: #a84b08;
+  --accent-green: #15803d;
+  --btn-primary-bg: #0f172a;
+  --btn-primary-text: #f8fafc;
+
+  --scrollbar-thumb: rgba(15, 23, 42, 0.18);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.34);
+  --scrollbar-track: #e2e8f0;
+  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -16px rgba(15, 23, 42, 0.1);
 }
 
 html {
@@ -28,6 +121,32 @@ body {
     rgba(24, 28, 38, 0.45),
     rgba(5, 6, 8, 1) 70%
   );
+}
+
+html.light body {
+  background-image: radial-gradient(
+    ellipse 85% 55% at 50% -5%,
+    rgba(255, 255, 255, 0.92),
+    rgba(235, 240, 246, 1) 68%
+  );
+}
+
+html.light .stratosphere-panel {
+  box-shadow: var(--panel-shadow);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 html.lenis,
@@ -49,7 +168,7 @@ html.lenis body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #27272a #0b0b0f;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 *::-webkit-scrollbar {
@@ -62,14 +181,14 @@ html.lenis body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: rgba(244, 244, 245, 0.14);
+  background-color: var(--scrollbar-thumb);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(244, 244, 245, 0.28);
+  background-color: var(--scrollbar-thumb-hover);
 }
 
 code,
@@ -93,4 +212,7 @@ kbd,
   }
 }
 
-img[src="/logo.svg"] { user-select: none; -webkit-user-drag: none; }
+img[src="/logo.svg"] {
+  user-select: none;
+  -webkit-user-drag: none;
+}
