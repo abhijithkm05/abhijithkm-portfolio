@@ -7,12 +7,29 @@ import { getTheme, type ThemeMode } from "../utils/theme";
 
 interface DockMetrics {
   index: number;
+  name: string;
+  wave: boolean;
   x: number;
   y: number;
   scale: number;
   yaw: number;
+  gazeYaw: number;
+  gazePitch: number;
+  gazeTilt: number;
   centerY: number;
   onScreen: boolean;
+}
+
+interface AstroRigUniforms {
+  uTime: { value: number };
+  uHeadYaw: { value: number };
+  uHeadPitch: { value: number };
+  uHeadTilt: { value: number };
+  uWaveAmp: { value: number };
+  uBreathAmp: { value: number };
+  uLegAmp: { value: number };
+  uBoundsCenter: { value: THREE.Vector3 };
+  uBoundsHalf: { value: THREE.Vector3 };
 }
 
 function mulberry32(seed: number): () => number {
@@ -65,13 +82,11 @@ function createMoonTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
 
   const rand = mulberry32(42071);
 
-  // Base regolith tone
   cCtx.fillStyle = "#b8bfc9";
   cCtx.fillRect(0, 0, w, h);
   bCtx.fillStyle = "#808080";
   bCtx.fillRect(0, 0, w, h);
 
-  // Broad lunar maria (dark basalt plains)
   for (let i = 0; i < 16; i++) {
     const cx = rand() * w;
     const cy = 24 + rand() * (h - 48);
@@ -91,7 +106,6 @@ function createMoonTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
     cCtx.restore();
   }
 
-  // Fine surface grain
   for (let i = 0; i < 900; i++) {
     const x = rand() * w;
     const y = rand() * h;
@@ -103,13 +117,11 @@ function createMoonTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
     cCtx.fill();
   }
 
-  // Layered craters (color + height bump)
   for (let i = 0; i < 68; i++) {
     const cx = rand() * w;
     const cy = 14 + rand() * (h - 28);
     const r = 2.5 + Math.pow(rand(), 2.2) * 20;
 
-    // Outer raised rim
     const rimGrad = cCtx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r * 1.25);
     rimGrad.addColorStop(0, "rgba(235, 240, 248, 0.34)");
     rimGrad.addColorStop(1, "rgba(235, 240, 248, 0)");
@@ -118,7 +130,6 @@ function createMoonTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
     cCtx.arc(cx, cy, r * 1.25, 0, Math.PI * 2);
     cCtx.fill();
 
-    // Inner recessed floor
     const floorGrad = cCtx.createRadialGradient(
       cx - r * 0.18,
       cy - r * 0.18,
@@ -135,7 +146,6 @@ function createMoonTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.Canvas
     cCtx.arc(cx, cy, r, 0, Math.PI * 2);
     cCtx.fill();
 
-    // Matching bump crater
     const bGrad = bCtx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.2);
     bGrad.addColorStop(0, "rgba(28, 28, 28, 0.85)");
     bGrad.addColorStop(0.72, "rgba(75, 75, 75, 0.65)");
@@ -218,12 +228,10 @@ function createPlanetRingTexture(): THREE.CanvasTexture | null {
     if (u > 0.04 && u < 0.96) {
       const edgeFade = Math.min((u - 0.04) / 0.1, (0.96 - u) / 0.12, 1);
       const fine = 0.65 + 0.35 * Math.sin(u * 130) * Math.cos(u * 37);
-      // Cassini-style division gap around u = 0.60..0.67
       const cassiniGap = u > 0.59 && u < 0.665 ? 0.12 : 1.0;
       const innerGap = u > 0.28 && u < 0.31 ? 0.35 : 1.0;
       alpha = Math.min(1, edgeFade * fine * cassiniGap * innerGap * 0.82);
 
-      // Subtle copper-amber inner ring -> cool slate outer ring
       const warmMix = Math.max(0, 1 - u * 1.15);
       r = Math.round(148 + warmMix * 84);
       g = Math.round(163 + warmMix * 16);
@@ -284,6 +292,158 @@ function createCrosshairsGeometry(count: number): THREE.BufferGeometry {
   return geo;
 }
 
+function attachProceduralAstroRig(
+  mat: THREE.MeshStandardMaterial,
+  uniforms: AstroRigUniforms
+): void {
+  mat.customProgramCacheKey = () => "akm-astro-soft-rig-v1";
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uHeadYaw = uniforms.uHeadYaw;
+    shader.uniforms.uHeadPitch = uniforms.uHeadPitch;
+    shader.uniforms.uHeadTilt = uniforms.uHeadTilt;
+    shader.uniforms.uWaveAmp = uniforms.uWaveAmp;
+    shader.uniforms.uBreathAmp = uniforms.uBreathAmp;
+    shader.uniforms.uLegAmp = uniforms.uLegAmp;
+    shader.uniforms.uBoundsCenter = uniforms.uBoundsCenter;
+    shader.uniforms.uBoundsHalf = uniforms.uBoundsHalf;
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      `#include <common>
+      uniform float uTime;
+      uniform float uHeadYaw;
+      uniform float uHeadPitch;
+      uniform float uHeadTilt;
+      uniform float uWaveAmp;
+      uniform float uBreathAmp;
+      uniform float uLegAmp;
+      uniform vec3 uBoundsCenter;
+      uniform vec3 uBoundsHalf;
+
+      mat2 akmRot2(float a) {
+        float c = cos(a);
+        float s = sin(a);
+        return mat2(c, -s, s, c);
+      }
+
+      vec3 akmDeformAstro(vec3 pos) {
+        vec3 safeHalf = max(uBoundsHalf, vec3(0.0001));
+        vec3 n = (pos - uBoundsCenter) / safeHalf;
+        vec3 p = pos;
+
+        // 1. Subtle zero-G chest breathing in mid-torso
+        float wTorso = smoothstep(-0.42, -0.05, n.y) * smoothstep(0.28, -0.02, n.y);
+        float breath = sin(uTime * 1.95) * 0.016 * uBreathAmp * wTorso;
+        p.x += (p.x - uBoundsCenter.x) * breath;
+        p.z += (p.z - uBoundsCenter.z) * breath;
+
+        // 2. Weightless alternating zero-G boot/leg swim (lower body)
+        float wLeg = smoothstep(-0.22, -0.68, n.y);
+        if (wLeg > 0.001 && uLegAmp > 0.001) {
+          float side = clamp(n.z * 2.6, -1.0, 1.0);
+          float phase = uTime * 1.85 + side * 1.45;
+          p.x += sin(phase) * 0.055 * wLeg * uLegAmp * safeHalf.x;
+          p.y += cos(phase) * 0.024 * wLeg * uLegAmp * safeHalf.y;
+          p.z += sin(phase * 0.7) * 0.015 * wLeg * uLegAmp * safeHalf.z;
+        }
+
+        // 3. Raised right arm friendly micro-wave (+Z in model space = viewer left)
+        float wWave = smoothstep(0.42, 0.72, n.z) * smoothstep(-0.18, 0.14, n.y);
+        if (wWave > 0.001 && uWaveAmp > 0.001) {
+          vec3 shPivot = uBoundsCenter + vec3(0.0, -0.06, 0.36) * safeHalf;
+          vec3 relArm = p - shPivot;
+          float waveAng = sin(uTime * 3.8) * 0.115 * uWaveAmp * wWave;
+          relArm.yz = akmRot2(waveAng) * relArm.yz;
+          relArm.xz = akmRot2(cos(uTime * 3.8) * 0.045 * uWaveAmp * wWave) * relArm.xz;
+          p = shPivot + relArm;
+        }
+
+        // 4. Independent helmet / head look-at (isolated cleanly from outstretched waving arm)
+        float wHead = smoothstep(0.06, 0.30, n.y)
+          * smoothstep(0.76, 0.44, n.z)
+          * smoothstep(-0.82, -0.48, n.z);
+        if (wHead > 0.001) {
+          vec3 neckPivot = uBoundsCenter + vec3(0.02, 0.10, 0.0) * safeHalf;
+          vec3 rel = p - neckPivot;
+
+          // Pitch (nod down/up: model visor faces +X, so rotate XY)
+          rel.xy = akmRot2(-uHeadPitch * wHead) * rel.xy;
+          // Inquisitive tilt (roll around visor axis +X, so rotate YZ)
+          rel.yz = akmRot2(uHeadTilt * wHead) * rel.yz;
+          // Yaw (turn left/right around +Y)
+          float cy = cos(uHeadYaw * wHead);
+          float sy = sin(uHeadYaw * wHead);
+          rel = vec3(
+            rel.x * cy + rel.z * sy,
+            rel.y,
+            -rel.x * sy + rel.z * cy
+          );
+
+          p = neckPivot + rel;
+        }
+
+        return p;
+      }
+      `
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <beginnormal_vertex>",
+      `#include <beginnormal_vertex>
+      {
+        vec3 nNorm = (position - uBoundsCenter) / max(uBoundsHalf, vec3(0.0001));
+        float wHeadN = smoothstep(0.06, 0.30, nNorm.y)
+          * smoothstep(0.76, 0.44, nNorm.z)
+          * smoothstep(-0.82, -0.48, nNorm.z);
+        if (wHeadN > 0.001) {
+          objectNormal.xy = akmRot2(-uHeadPitch * wHeadN) * objectNormal.xy;
+          objectNormal.yz = akmRot2(uHeadTilt * wHeadN) * objectNormal.yz;
+          float cyN = cos(uHeadYaw * wHeadN);
+          float syN = sin(uHeadYaw * wHeadN);
+          objectNormal = normalize(vec3(
+            objectNormal.x * cyN + objectNormal.z * syN,
+            objectNormal.y,
+            -objectNormal.x * syN + objectNormal.z * cyN
+          ));
+        }
+      }
+      `
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `vec3 transformed = akmDeformAstro(position);`
+    );
+  };
+  mat.needsUpdate = true;
+}
+
+function getSectionGazeIntent(
+  name: string,
+  fallbackYaw: number
+): { yaw: number; pitch: number; tilt: number } {
+  switch (name) {
+    case "hero":
+      // Docked top-right above HeroWorkbench: glance toward headline left & slightly down
+      return { yaw: -0.34, pitch: 0.07, tilt: 0.05 };
+    case "systems":
+      // Docked left beside 01 Shipped software: look rightward toward heading & flagship cards
+      return { yaw: 0.56, pitch: 0.11, tilt: -0.06 };
+    case "stack":
+      // Docked right beside 02 Engineering stack: look leftward toward stack heading & matrix
+      return { yaw: -0.56, pitch: 0.11, tilt: 0.06 };
+    case "experience":
+      // Docked left beside 03 Experience: look rightward toward Infosys/SIT timeline
+      return { yaw: 0.56, pitch: 0.1, tilt: -0.05 };
+    case "footer":
+      // Centered below CTA: face visitor warmly, subtle upward glance toward CTA
+      return { yaw: 0.0, pitch: -0.05, tilt: 0.04 };
+    default:
+      return { yaw: fallbackYaw * 2.2, pitch: 0.06, tilt: 0 };
+  }
+}
+
 function disposeMaterial(material: THREE.Material): void {
   const std = material as THREE.MeshStandardMaterial;
   std.map?.dispose();
@@ -334,7 +494,6 @@ export default function SpaceScene() {
 
     const scene = new THREE.Scene();
 
-    // Studio IBL environment map for crisp astronaut vinyl & glossy visor highlights
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
@@ -463,7 +622,6 @@ export default function SpaceScene() {
       disposableMaterials.push(mat);
     }
 
-    // Subtle deep-space shooting star streak (active in Deep Space, fades out in Stratosphere)
     const meteorGeo = new THREE.BufferGeometry();
     meteorGeo.setAttribute(
       "position",
@@ -492,7 +650,6 @@ export default function SpaceScene() {
       vy: -3.8,
     };
 
-    // Aerospace orbital rings + 72-tick equatorial flight dial + celestial chart crosshairs
     const ringGroup = new THREE.Group();
     ringGroup.position.set(0, 0, -5.8);
 
@@ -595,12 +752,10 @@ export default function SpaceScene() {
           float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.1);
           float rimTight = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 6.0);
 
-          // Subtle drifting stratospheric cloud bands
           float cloud1 = sin(vUv.y * 28.0 + sin(vUv.x * 10.0 + uTime * 0.04) * 1.4) * 0.5 + 0.5;
           float cloud2 = sin(vUv.y * 54.0 - vUv.x * 16.0 - uTime * 0.025) * 0.5 + 0.5;
           float clouds = smoothstep(0.48, 0.85, cloud1 * 0.65 + cloud2 * 0.35);
 
-          // Deep Space palette (midnight planet + sapphire/amber twilight rim)
           vec3 darkShadow = vec3(0.024, 0.032, 0.055);
           vec3 darkLit = vec3(0.085, 0.135, 0.22);
           vec3 darkBody = mix(darkShadow, darkLit, daySide);
@@ -609,7 +764,6 @@ export default function SpaceScene() {
           vec3 darkFinal = darkBody + darkRimCol * (fresnel * 0.95 + rimTight * 0.65);
           float darkAlpha = clamp(0.84 + fresnel * 0.16, 0.0, 0.96);
 
-          // Stratosphere palette (sunlit Earth-limb curvature from ISS cupola)
           vec3 lightShadow = vec3(0.54, 0.64, 0.78);
           vec3 lightLit = vec3(0.76, 0.84, 0.93);
           vec3 lightBody = mix(lightShadow, lightLit, daySide);
@@ -629,7 +783,6 @@ export default function SpaceScene() {
     const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
     horizonGroup.add(horizonMesh);
 
-    // Thin orbital atmosphere halo shell
     const atmoGeo = new THREE.SphereGeometry(horizonRadius * 1.022, 64, 40);
     const atmoMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -695,7 +848,6 @@ export default function SpaceScene() {
     const moonMesh = new THREE.Mesh(moonGeo, moonMat);
     moonGroup.add(moonMesh);
 
-    // Inclined hairline satellite orbit ring around the moon
     const satOrbitPts: THREE.Vector3[] = [];
     const satOrbitR = 1.62;
     for (let i = 0; i < 72; i++) {
@@ -715,7 +867,6 @@ export default function SpaceScene() {
     satTiltGroup.rotation.set(0.46, 0.25, -0.28);
     satTiltGroup.add(satOrbitLoop);
 
-    // Geometric micro-satellite (metallic bus + dual solar panels + amber telemetry beacon)
     const satCraft = new THREE.Group();
     const satBodyGeo = new THREE.BoxGeometry(0.11, 0.08, 0.11);
     const satBodyMat = new THREE.MeshStandardMaterial({
@@ -751,7 +902,7 @@ export default function SpaceScene() {
     disposableMaterials.push(moonMat, satOrbitMat, satBodyMat, satPanelMat, satBeaconMat);
 
     // =========================================================================
-    // LAYER 4: Lower-Scroll Tilted Ringed Planet (Saturn-class Silhouette)
+    // LAYER 4: Lower-Scroll Tilted Ringed Planet
     // =========================================================================
     const saturnGroup = new THREE.Group();
     const gasTex = createGasPlanetTexture();
@@ -799,11 +950,82 @@ export default function SpaceScene() {
     disposableMaterials.push(saturnMat, saturnRingMat);
 
     // =========================================================================
-    // LAYER 5: DOM-Docked 3D Astronaut Pivot
+    // LAYER 5: Cold-Gas RCS Backpack Thruster Puffs (Fires on Transit & Spin)
+    // =========================================================================
+    const RCS_COUNT = 32;
+    const rcsPositions = new Float32Array(RCS_COUNT * 3);
+    const rcsPool: {
+      active: boolean;
+      age: number;
+      life: number;
+      x: number;
+      y: number;
+      z: number;
+      vx: number;
+      vy: number;
+      vz: number;
+    }[] = [];
+
+    for (let i = 0; i < RCS_COUNT; i++) {
+      rcsPositions[i * 3 + 2] = -999;
+      rcsPool.push({ active: false, age: 0, life: 0.6, x: 0, y: 0, z: -999, vx: 0, vy: 0, vz: 0 });
+    }
+
+    const rcsGeo = new THREE.BufferGeometry();
+    const rcsAttr = new THREE.BufferAttribute(rcsPositions, 3);
+    rcsGeo.setAttribute("position", rcsAttr);
+
+    const rcsDarkCol = new THREE.Color(0xe2e8f0);
+    const rcsLightCol = new THREE.Color(0x64748b);
+    const rcsMat = new THREE.PointsMaterial({
+      size: 0.15,
+      color: currentTheme === "light" ? rcsLightCol.clone() : rcsDarkCol.clone(),
+      map: starTexture ?? undefined,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      blending: currentTheme === "light" ? THREE.NormalBlending : THREE.AdditiveBlending,
+    });
+    const rcsPoints = new THREE.Points(rcsGeo, rcsMat);
+    rcsPoints.frustumCulled = false;
+    scene.add(rcsPoints);
+    disposableGeometries.push(rcsGeo);
+    disposableMaterials.push(rcsMat);
+
+    let rcsCursor = 0;
+    let rcsEmitCooldown = 0;
+    const spawnRcsPuff = (ox: number, oy: number, oz: number, vx: number, vy: number) => {
+      const p = rcsPool[rcsCursor];
+      rcsCursor = (rcsCursor + 1) % RCS_COUNT;
+      p.active = true;
+      p.age = 0;
+      p.life = 0.42 + Math.random() * 0.28;
+      p.x = ox + (Math.random() - 0.5) * 0.14;
+      p.y = oy + (Math.random() - 0.5) * 0.12;
+      p.z = oz - 0.26;
+      p.vx = vx + (Math.random() - 0.5) * 0.42;
+      p.vy = vy + (Math.random() - 0.5) * 0.35;
+      p.vz = -0.35 - Math.random() * 0.3;
+    };
+
+    // =========================================================================
+    // LAYER 6: DOM-Docked Articulated 3D Astronaut (Soft-Rig + Section Gaze)
     // =========================================================================
     const astroPivot = new THREE.Group();
     astroPivot.scale.setScalar(0.001);
     scene.add(astroPivot);
+
+    const astroRigUniforms: AstroRigUniforms = {
+      uTime: { value: 0 },
+      uHeadYaw: { value: 0 },
+      uHeadPitch: { value: 0 },
+      uHeadTilt: { value: 0 },
+      uWaveAmp: { value: prefersReduced ? 0 : 1 },
+      uBreathAmp: { value: prefersReduced ? 0 : 1 },
+      uLegAmp: { value: prefersReduced ? 0 : 1 },
+      uBoundsCenter: { value: new THREE.Vector3(0, 0, 0) },
+      uBoundsHalf: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
+    };
 
     let disposed = false;
     let modelReady = false;
@@ -812,6 +1034,7 @@ export default function SpaceScene() {
     let loadedRoot: THREE.Object3D | null = null;
     const astroStdMaterials: THREE.MeshStandardMaterial[] = [];
     let mixer: THREE.AnimationMixer | null = null;
+    let headBone: THREE.Bone | null = null;
 
     const ticksDarkCol = new THREE.Color(0xf4f4f5);
     const ticksLightCol = new THREE.Color(0x334155);
@@ -851,6 +1074,12 @@ export default function SpaceScene() {
           layer.mat.blending = targetBlend;
           layer.mat.needsUpdate = true;
         }
+      }
+
+      rcsMat.color.lerpColors(rcsDarkCol, rcsLightCol, mix);
+      if (rcsMat.blending !== targetBlend) {
+        rcsMat.blending = targetBlend;
+        rcsMat.needsUpdate = true;
       }
 
       outerRingMat.color.lerpColors(outerRingDark, outerRingLight, mix);
@@ -903,10 +1132,26 @@ export default function SpaceScene() {
       const dockWorldH = (rect.height / vh) * worldH;
       const fitScale = Math.min(Math.max(Math.min(dockWorldW, dockWorldH) * 0.5, 0.44), 1.08);
 
+      const name = el.dataset.astroDock || `dock-${index}`;
+      const wave = el.dataset.astroWave === "true";
       const yaw = Number.parseFloat(el.dataset.astroYaw || "0") || 0;
+      const intent = getSectionGazeIntent(name, yaw);
       const onScreen = rect.bottom > 48 && rect.top < vh - 48;
 
-      return { index, x, y, scale: fitScale, yaw, centerY: cy, onScreen };
+      return {
+        index,
+        name,
+        wave,
+        x,
+        y,
+        scale: fitScale,
+        yaw,
+        gazeYaw: intent.yaw,
+        gazePitch: intent.pitch,
+        gazeTilt: intent.tilt,
+        centerY: cy,
+        onScreen,
+      };
     };
 
     const resolveTargetPose = () => {
@@ -916,7 +1161,22 @@ export default function SpaceScene() {
       const vpCenterY = vh * 0.48;
 
       if (dockElements.length === 0) {
-        return { x: 0, y: 0, z: 0, scale: 0.72, yaw: 0, roll: 0, pitch: 0 };
+        return {
+          x: 0,
+          y: 0,
+          z: 0,
+          scale: 0.72,
+          baseYaw: 0,
+          bodyGazeYaw: 0,
+          headGazeYaw: 0,
+          headGazePitch: 0,
+          headGazeTilt: 0,
+          wave: 0.6,
+          roll: 0,
+          pitch: 0,
+          dockName: "default",
+          inTransit: false,
+        };
       }
 
       const measured = dockElements.map((el, idx) => measureDock(el, idx, worldW, worldH));
@@ -929,9 +1189,16 @@ export default function SpaceScene() {
           y: d.y,
           z: 0,
           scale: d.scale,
-          yaw: d.index * Math.PI * 2 + d.yaw,
-          roll: 0.02,
-          pitch: 0.02,
+          baseYaw: d.index * Math.PI * 2,
+          bodyGazeYaw: d.gazeYaw * 0.52,
+          headGazeYaw: d.gazeYaw * 0.48,
+          headGazePitch: d.gazePitch,
+          headGazeTilt: d.gazeTilt,
+          wave: d.wave ? 1.0 : 0.0,
+          roll: -d.gazeYaw * 0.05,
+          pitch: d.gazePitch * 0.45,
+          dockName: d.name,
+          inTransit: false,
         };
       }
 
@@ -940,25 +1207,48 @@ export default function SpaceScene() {
         let bx = 0;
         let by = 0;
         let bScale = 0;
-        let bYaw = 0;
+        let bBaseYaw = 0;
+        let bGazeYaw = 0;
+        let bGazePitch = 0;
+        let bGazeTilt = 0;
+        let bWave = 0;
+        let primary = visible[0];
+        let bestDist = Infinity;
 
         for (const d of visible) {
           const dist = Math.abs(d.centerY - vpCenterY);
+          if (dist < bestDist) {
+            bestDist = dist;
+            primary = d;
+          }
           const w = 1 / Math.max(40, dist);
           totalW += w;
           bx += d.x * w;
           by += d.y * w;
           bScale += d.scale * w;
-          bYaw += (d.index * Math.PI * 2 + d.yaw) * w;
+          bBaseYaw += d.index * Math.PI * 2 * w;
+          bGazeYaw += d.gazeYaw * w;
+          bGazePitch += d.gazePitch * w;
+          bGazeTilt += d.gazeTilt * w;
+          bWave += (d.wave ? 1 : 0) * w;
         }
+        const gYaw = bGazeYaw / totalW;
+        const gPitch = bGazePitch / totalW;
         return {
           x: bx / totalW,
           y: by / totalW,
           z: 0,
           scale: bScale / totalW,
-          yaw: bYaw / totalW,
-          roll: 0.02,
-          pitch: 0.02,
+          baseYaw: bBaseYaw / totalW,
+          bodyGazeYaw: gYaw * 0.52,
+          headGazeYaw: gYaw * 0.48,
+          headGazePitch: gPitch,
+          headGazeTilt: bGazeTilt / totalW,
+          wave: bWave / totalW,
+          roll: -gYaw * 0.05,
+          pitch: gPitch * 0.45,
+          dockName: primary.name,
+          inTransit: false,
         };
       }
 
@@ -973,7 +1263,22 @@ export default function SpaceScene() {
       }
       if (vpCenterY < measured[0].centerY) {
         const d = measured[0];
-        return { x: d.x, y: d.y, z: 0, scale: d.scale, yaw: d.yaw, roll: 0.02, pitch: 0.02 };
+        return {
+          x: d.x,
+          y: d.y,
+          z: 0,
+          scale: d.scale,
+          baseYaw: 0,
+          bodyGazeYaw: d.gazeYaw * 0.52,
+          headGazeYaw: d.gazeYaw * 0.48,
+          headGazePitch: d.gazePitch,
+          headGazeTilt: d.gazeTilt,
+          wave: d.wave ? 1 : 0,
+          roll: -d.gazeYaw * 0.05,
+          pitch: d.gazePitch * 0.45,
+          dockName: d.name,
+          inTransit: false,
+        };
       }
       if (vpCenterY > measured[measured.length - 1].centerY) {
         const d = measured[measured.length - 1];
@@ -982,9 +1287,16 @@ export default function SpaceScene() {
           y: d.y,
           z: 0,
           scale: d.scale,
-          yaw: d.index * Math.PI * 2 + d.yaw,
-          roll: 0.02,
-          pitch: 0.02,
+          baseYaw: d.index * Math.PI * 2,
+          bodyGazeYaw: d.gazeYaw * 0.52,
+          headGazeYaw: d.gazeYaw * 0.48,
+          headGazePitch: d.gazePitch,
+          headGazeTilt: d.gazeTilt,
+          wave: d.wave ? 1 : 0,
+          roll: -d.gazeYaw * 0.05,
+          pitch: d.gazePitch * 0.45,
+          dockName: d.name,
+          inTransit: false,
         };
       }
 
@@ -994,24 +1306,33 @@ export default function SpaceScene() {
       const arc = Math.sin(s * Math.PI);
       const dx = next.x - prev.x;
 
-      const prevYaw = prev.index * Math.PI * 2 + prev.yaw;
-      const nextYaw = next.index * Math.PI * 2 + next.yaw;
+      const prevBase = prev.index * Math.PI * 2;
+      const nextBase = next.index * Math.PI * 2;
+      const gYaw = prev.gazeYaw + (next.gazeYaw - prev.gazeYaw) * s;
+      const gPitch = prev.gazePitch + (next.gazePitch - prev.gazePitch) * s;
+      const gTilt = prev.gazeTilt + (next.gazeTilt - prev.gazeTilt) * s;
 
       return {
         x: prev.x + dx * s,
         y: (0.16 - u * 0.32) * (worldH * 0.18),
         z: -1.55 * arc,
         scale: (prev.scale + (next.scale - prev.scale) * s) * (1 - 0.14 * arc),
-        yaw: prevYaw + (nextYaw - prevYaw) * s,
-        roll: -Math.sign(dx) * 0.14 * arc,
-        pitch: 0.08 * arc,
+        baseYaw: prevBase + (nextBase - prevBase) * s,
+        bodyGazeYaw: gYaw * 0.45,
+        headGazeYaw: gYaw * 0.42 + Math.sign(dx) * 0.14 * arc,
+        headGazePitch: gPitch + 0.08 * arc,
+        headGazeTilt: gTilt,
+        wave: 0,
+        roll: -Math.sign(dx) * 0.19 * arc,
+        pitch: 0.12 * arc,
+        dockName: "transit",
+        inTransit: true,
       };
     };
 
     const updateCelestialBodies = (scrollP: number, time: number, px: number, py: number) => {
       const mobile = window.innerWidth < 768;
 
-      // 1. Hero Planetary Horizon (gently recedes as you lift off into deeper orbit)
       const hBounds = getVisibleWorldBounds(-12.5);
       const horizonFade = 1 - Math.min(1, Math.max(0, (scrollP - 0.06) / 0.28));
       horizonUniforms.uTime.value = time;
@@ -1024,7 +1345,6 @@ export default function SpaceScene() {
       );
       horizonMesh.rotation.y = time * 0.022;
 
-      // 2. Cratered Moon + Orbiting Micro-Satellite (01 Systems -> 02 Stack)
       const mBounds = getVisibleWorldBounds(-8.0);
       const moonX = mobile
         ? mBounds.worldW * 0.28
@@ -1042,7 +1362,6 @@ export default function SpaceScene() {
       );
       satCraft.rotation.y = -satAngle;
 
-      // 3. Tilted Ringed Planet (03 Experience -> Beyond Code / Footer)
       const sBounds = getVisibleWorldBounds(-9.5);
       const saturnX = mobile
         ? -sBounds.worldW * 0.26
@@ -1060,12 +1379,19 @@ export default function SpaceScene() {
       y: initial.y,
       z: initial.z,
       scale: initial.scale,
-      yaw: initial.yaw,
+      baseYaw: initial.baseYaw,
+      bodyGazeYaw: initial.bodyGazeYaw,
+      headYaw: initial.headGazeYaw,
+      headPitch: initial.headGazePitch,
+      headTilt: initial.headGazeTilt,
+      waveAmp: initial.wave,
       roll: initial.roll,
       pitch: initial.pitch,
+      settleImpulse: 0,
+      lastDock: initial.dockName,
     };
     astroPivot.position.set(state.x, state.y, state.z);
-    astroPivot.rotation.set(state.pitch, state.yaw + entrySpin, state.roll);
+    astroPivot.rotation.set(state.pitch, state.baseYaw + state.bodyGazeYaw + entrySpin, state.roll);
     updateCelestialBodies(0, 0, 0, 0);
 
     const loader = new GLTFLoader();
@@ -1089,9 +1415,30 @@ export default function SpaceScene() {
           -center.z * normalizeScale
         );
 
+        let hasRiggedSkeleton = false;
         model.traverse((obj) => {
+          const bone = obj as THREE.Bone;
+          if (bone.isBone) {
+            hasRiggedSkeleton = true;
+            if (!headBone && /head|neck/i.test(bone.name)) {
+              headBone = bone;
+            }
+          }
+
           const mesh = obj as THREE.Mesh;
           if (!mesh.isMesh) return;
+          if (mesh.geometry) {
+            mesh.geometry.computeBoundingBox();
+            if (mesh.geometry.boundingBox) {
+              const gCenter = new THREE.Vector3();
+              const gSize = new THREE.Vector3();
+              mesh.geometry.boundingBox.getCenter(gCenter);
+              mesh.geometry.boundingBox.getSize(gSize);
+              astroRigUniforms.uBoundsCenter.value.copy(gCenter);
+              astroRigUniforms.uBoundsHalf.value.copy(gSize).multiplyScalar(0.5);
+            }
+          }
+
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const mat of mats) {
             const std = mat as THREE.MeshStandardMaterial;
@@ -1101,6 +1448,13 @@ export default function SpaceScene() {
             }
           }
         });
+
+        // Apply zero-dependency procedural vertex soft-rig when using unrigged GLB
+        if (!hasRiggedSkeleton && !prefersReduced) {
+          for (const std of astroStdMaterials) {
+            attachProceduralAstroRig(std, astroRigUniforms);
+          }
+        }
 
         const alignGroup = new THREE.Group();
         alignGroup.add(model);
@@ -1119,7 +1473,7 @@ export default function SpaceScene() {
         if (prefersReduced) {
           entryScale = 1;
           entrySpin = 0;
-          astroPivot.rotation.set(state.pitch, state.yaw, state.roll);
+          astroPivot.rotation.set(state.pitch, state.baseYaw + state.bodyGazeYaw, state.roll);
           astroPivot.scale.setScalar(state.scale);
           renderer.render(scene, camera);
         }
@@ -1137,6 +1491,9 @@ export default function SpaceScene() {
 
       if (detail?.spin && !prefersReduced) {
         themeSpin += currentTheme === "light" ? Math.PI * 2 : -Math.PI * 2;
+        for (let i = 0; i < 6; i++) {
+          spawnRcsPuff(state.x, state.y - 0.1, state.z, (Math.random() - 0.5) * 0.9, -0.35);
+        }
       }
 
       if (prefersReduced) {
@@ -1146,13 +1503,21 @@ export default function SpaceScene() {
       }
     };
 
-    const pointer = { x: 0, y: 0, smoothX: 0, smoothY: 0 };
+    const pointer = {
+      x: 0,
+      y: 0,
+      smoothX: 0,
+      smoothY: 0,
+      lastMoveTs: 0,
+      attention: 0,
+    };
     let smoothScrollProgress = 0;
 
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       pointer.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       pointer.y = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      pointer.lastMoveTs = performance.now();
     };
 
     const onResize = () => {
@@ -1167,7 +1532,7 @@ export default function SpaceScene() {
       if (prefersReduced) {
         const snap = resolveTargetPose();
         astroPivot.position.set(snap.x, snap.y, snap.z);
-        astroPivot.rotation.set(snap.pitch, snap.yaw, snap.roll);
+        astroPivot.rotation.set(snap.pitch, snap.baseYaw + snap.bodyGazeYaw, snap.roll);
         astroPivot.scale.setScalar(snap.scale * entryScale);
         updateCelestialBodies(smoothScrollProgress, 0, 0, 0);
         renderer.render(scene, camera);
@@ -1182,8 +1547,10 @@ export default function SpaceScene() {
       if (disposed || document.hidden) return;
 
       const dt = Math.min(Math.max(deltaTime / 1000, 0.001), 0.05);
-      const damp = 1 - Math.exp(-7.5 * dt);
-      const slowDamp = 1 - Math.exp(-5.0 * dt);
+      const posDamp = 1 - Math.exp(-7.2 * dt);
+      const bodyDamp = 1 - Math.exp(-4.0 * dt);
+      const headDamp = 1 - Math.exp(-8.8 * dt);
+      const slowDamp = 1 - Math.exp(-4.8 * dt);
 
       if (mixer) mixer.update(dt);
 
@@ -1205,15 +1572,81 @@ export default function SpaceScene() {
       pointer.smoothX += (pointer.x - pointer.smoothX) * slowDamp;
       pointer.smoothY += (pointer.y - pointer.smoothY) * slowDamp;
 
-      // Update astronaut pose
+      // Cursor curiosity fades smoothly back to section-reading focus after 2.4s idle
+      const sinceMove = (performance.now() - pointer.lastMoveTs) / 1000;
+      const targetAttention = pointer.lastMoveTs > 0 && sinceMove < 2.4 ? 1 : 0;
+      pointer.attention += (targetAttention - pointer.attention) * (1 - Math.exp(-3.2 * dt));
+
       const target = resolveTargetPose();
-      state.x += (target.x - state.x) * damp;
-      state.y += (target.y - state.y) * damp;
-      state.z += (target.z - state.z) * damp;
-      state.scale += (target.scale - state.scale) * damp;
-      state.yaw += (target.yaw - state.yaw) * damp;
-      state.roll += (target.roll - state.roll) * damp;
-      state.pitch += (target.pitch - state.pitch) * damp;
+
+      // Detect arrival at a new section dock -> gentle landing settle nod
+      if (target.dockName !== state.lastDock && !target.inTransit) {
+        state.settleImpulse = 1.0;
+        state.lastDock = target.dockName;
+      } else if (target.inTransit) {
+        state.lastDock = "transit";
+      }
+      state.settleImpulse *= Math.exp(-3.8 * dt);
+
+      const prevX = state.x;
+      const prevY = state.y;
+
+      state.x += (target.x - state.x) * posDamp;
+      state.y += (target.y - state.y) * posDamp;
+      state.z += (target.z - state.z) * posDamp;
+      state.scale += (target.scale - state.scale) * posDamp;
+      state.baseYaw += (target.baseYaw - state.baseYaw) * posDamp;
+
+      // Compute live velocity for natural banking & RCS jetpack puffs
+      const vx = (state.x - prevX) / dt;
+      const vy = (state.y - prevY) / dt;
+      const speed = Math.hypot(vx, vy);
+
+      // Compute relative pointer angle from astronaut's screen position so he glances right at cursor
+      const { worldW, worldH } = getVisibleWorldBounds(0);
+      const astroScreenX = state.x / Math.max(0.1, worldW / 2);
+      const astroScreenY = -state.y / Math.max(0.1, worldH / 2);
+      const relPtrX = THREE.MathUtils.clamp(pointer.smoothX - astroScreenX, -1.2, 1.2);
+      const relPtrY = THREE.MathUtils.clamp(pointer.smoothY - astroScreenY, -1.2, 1.2);
+
+      // Periodic calm "check in with visitor -> back to reading section" micro-glance
+      const glanceCycle = Math.max(0, Math.sin(time * 0.55) - 0.65) / 0.35;
+      const sectionFocus = 1 - glanceCycle * 0.32;
+
+      const desiredBodyGazeYaw =
+        target.bodyGazeYaw * sectionFocus + relPtrX * 0.14 * pointer.attention;
+      const desiredHeadYaw = THREE.MathUtils.clamp(
+        target.headGazeYaw * sectionFocus +
+          relPtrX * 0.22 * pointer.attention +
+          Math.sin(time * 0.72) * 0.045,
+        -0.32,
+        0.32
+      );
+      const desiredHeadPitch = THREE.MathUtils.clamp(
+        target.headGazePitch +
+          relPtrY * 0.14 * pointer.attention +
+          Math.sin(state.settleImpulse * Math.PI) * 0.09 +
+          Math.sin(time * 1.15) * 0.025,
+        -0.18,
+        0.22
+      );
+      const desiredHeadTilt = THREE.MathUtils.clamp(
+        target.headGazeTilt - relPtrX * 0.05 * pointer.attention + Math.cos(time * 0.9) * 0.025,
+        -0.12,
+        0.12
+      );
+
+      // Head leads quickly; torso follows with weightless zero-G lag
+      state.headYaw += (desiredHeadYaw - state.headYaw) * headDamp;
+      state.headPitch += (desiredHeadPitch - state.headPitch) * headDamp;
+      state.headTilt += (desiredHeadTilt - state.headTilt) * headDamp;
+      state.bodyGazeYaw += (desiredBodyGazeYaw - state.bodyGazeYaw) * bodyDamp;
+      state.waveAmp += (target.wave - state.waveAmp) * bodyDamp;
+
+      const bankRoll = THREE.MathUtils.clamp(-vx * 0.045, -0.22, 0.22);
+      const bankPitch = THREE.MathUtils.clamp(-vy * 0.025, -0.14, 0.14);
+      state.roll += (target.roll + bankRoll - state.roll) * bodyDamp;
+      state.pitch += (target.pitch + bankPitch - state.pitch) * bodyDamp;
 
       if (modelReady) {
         const introDamp = 1 - Math.exp(-3.4 * dt);
@@ -1221,27 +1654,75 @@ export default function SpaceScene() {
         entrySpin += (0 - entrySpin) * introDamp;
       }
 
-      const bobY = Math.sin(time * 1.55) * 0.07;
-      const swayZ = Math.cos(time * 1.1) * 0.04;
-      const subtleLookY = Math.sin(time * 0.85) * 0.08;
+      const bobY = Math.sin(time * 1.55) * 0.068;
+      const swayZ = Math.cos(time * 1.1) * 0.036;
       const spinLift = Math.sin(Math.min(Math.PI, Math.abs(themeSpin) * 0.5)) * 0.08;
+      const settleDip = -Math.sin(state.settleImpulse * Math.PI) * 0.045;
 
       astroPivot.position.set(
-        state.x + pointer.smoothX * 0.06,
-        state.y + bobY + spinLift - pointer.smoothY * 0.04,
+        state.x + pointer.smoothX * 0.05,
+        state.y + bobY + spinLift + settleDip - pointer.smoothY * 0.035,
         state.z
       );
       astroPivot.rotation.set(
-        state.pitch + pointer.smoothY * 0.1 + spinLift * 0.7,
-        state.yaw + entrySpin + themeSpin + subtleLookY + pointer.smoothX * 0.24,
+        state.pitch + pointer.smoothY * 0.06 + spinLift * 0.65,
+        state.baseYaw + state.bodyGazeYaw + entrySpin + themeSpin,
         state.roll + swayZ
       );
       astroPivot.scale.setScalar(state.scale * entryScale);
 
-      // Update procedural celestial landmarks
+      // Drive procedural soft-rig uniforms (or real Head bone if a rigged GLB is swapped in later)
+      astroRigUniforms.uTime.value = time;
+      astroRigUniforms.uHeadYaw.value = state.headYaw;
+      astroRigUniforms.uHeadPitch.value = state.headPitch;
+      astroRigUniforms.uHeadTilt.value = state.headTilt;
+      astroRigUniforms.uWaveAmp.value = state.waveAmp;
+
+      if (headBone) {
+        headBone.rotation.y = state.headYaw;
+        headBone.rotation.x = state.headPitch;
+        headBone.rotation.z = state.headTilt;
+      }
+
+      // Emit subtle cold-gas RCS jetpack puffs during rapid orbital burns
+      rcsEmitCooldown -= dt;
+      if (modelReady && (speed > 1.45 || Math.abs(themeSpin) > 0.45) && rcsEmitCooldown <= 0) {
+        spawnRcsPuff(
+          astroPivot.position.x - Math.sign(vx || 1) * 0.14 * state.scale,
+          astroPivot.position.y - 0.08 * state.scale,
+          astroPivot.position.z,
+          -vx * 0.18,
+          -vy * 0.18 - 0.12
+        );
+        rcsEmitCooldown = 0.055;
+      }
+
+      let rcsDirty = false;
+      for (let i = 0; i < RCS_COUNT; i++) {
+        const p = rcsPool[i];
+        if (!p.active) continue;
+        p.age += dt;
+        if (p.age >= p.life) {
+          p.active = false;
+          rcsPositions[i * 3 + 2] = -999;
+        } else {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.vx *= 0.94;
+          p.vy *= 0.94;
+          rcsPositions[i * 3] = p.x;
+          rcsPositions[i * 3 + 1] = p.y;
+          rcsPositions[i * 3 + 2] = p.z;
+        }
+        rcsDirty = true;
+      }
+      if (rcsDirty) {
+        rcsAttr.needsUpdate = true;
+      }
+
       updateCelestialBodies(smoothScrollProgress, time, pointer.smoothX, pointer.smoothY);
 
-      // Update starfield parallax + gentle twinkle
       for (let i = 0; i < starLayers.length; i++) {
         const layer = starLayers[i];
         layer.points.position.y = smoothScrollProgress * layer.speed;
@@ -1256,7 +1737,6 @@ export default function SpaceScene() {
       crosshairs.position.y = smoothScrollProgress * 2.8;
       crosshairs.position.x = -pointer.smoothX * 0.14;
 
-      // Occasional shooting star in Deep Space
       if (themeMix < 0.35) {
         if (!meteorState.active) {
           meteorState.cooldown -= dt;
