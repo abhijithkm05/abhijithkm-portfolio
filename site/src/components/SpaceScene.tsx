@@ -15,6 +15,17 @@ interface DockMetrics {
   onScreen: boolean;
 }
 
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function createStarSpriteTexture(): THREE.CanvasTexture | null {
   const size = 64;
   const canvas = document.createElement("canvas");
@@ -25,8 +36,8 @@ function createStarSpriteTexture(): THREE.CanvasTexture | null {
 
   const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   grad.addColorStop(0, "rgba(255, 255, 255, 1)");
-  grad.addColorStop(0.28, "rgba(244, 244, 245, 0.72)");
-  grad.addColorStop(0.65, "rgba(244, 244, 245, 0.12)");
+  grad.addColorStop(0.28, "rgba(244, 244, 245, 0.78)");
+  grad.addColorStop(0.62, "rgba(244, 244, 245, 0.14)");
   grad.addColorStop(1, "rgba(244, 244, 245, 0)");
 
   ctx.fillStyle = grad;
@@ -37,6 +48,242 @@ function createStarSpriteTexture(): THREE.CanvasTexture | null {
   return texture;
 }
 
+function createMoonTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } | null {
+  const w = 512;
+  const h = 256;
+  const colCanvas = document.createElement("canvas");
+  colCanvas.width = w;
+  colCanvas.height = h;
+  const cCtx = colCanvas.getContext("2d");
+
+  const bumpCanvas = document.createElement("canvas");
+  bumpCanvas.width = w;
+  bumpCanvas.height = h;
+  const bCtx = bumpCanvas.getContext("2d");
+
+  if (!cCtx || !bCtx) return null;
+
+  const rand = mulberry32(42071);
+
+  // Base regolith tone
+  cCtx.fillStyle = "#b8bfc9";
+  cCtx.fillRect(0, 0, w, h);
+  bCtx.fillStyle = "#808080";
+  bCtx.fillRect(0, 0, w, h);
+
+  // Broad lunar maria (dark basalt plains)
+  for (let i = 0; i < 16; i++) {
+    const cx = rand() * w;
+    const cy = 24 + rand() * (h - 48);
+    const rx = 26 + rand() * 68;
+    const ry = rx * (0.45 + rand() * 0.4);
+    const grad = cCtx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx);
+    grad.addColorStop(0, "rgba(74, 84, 98, 0.42)");
+    grad.addColorStop(0.65, "rgba(92, 102, 118, 0.18)");
+    grad.addColorStop(1, "rgba(92, 102, 118, 0)");
+    cCtx.save();
+    cCtx.translate(cx, cy);
+    cCtx.scale(1, ry / rx);
+    cCtx.beginPath();
+    cCtx.arc(0, 0, rx, 0, Math.PI * 2);
+    cCtx.fillStyle = grad;
+    cCtx.fill();
+    cCtx.restore();
+  }
+
+  // Fine surface grain
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const r = 0.6 + rand() * 2.2;
+    const shade = Math.floor(150 + rand() * 75);
+    cCtx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 6}, 0.16)`;
+    cCtx.beginPath();
+    cCtx.arc(x, y, r, 0, Math.PI * 2);
+    cCtx.fill();
+  }
+
+  // Layered craters (color + height bump)
+  for (let i = 0; i < 68; i++) {
+    const cx = rand() * w;
+    const cy = 14 + rand() * (h - 28);
+    const r = 2.5 + Math.pow(rand(), 2.2) * 20;
+
+    // Outer raised rim
+    const rimGrad = cCtx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r * 1.25);
+    rimGrad.addColorStop(0, "rgba(235, 240, 248, 0.34)");
+    rimGrad.addColorStop(1, "rgba(235, 240, 248, 0)");
+    cCtx.fillStyle = rimGrad;
+    cCtx.beginPath();
+    cCtx.arc(cx, cy, r * 1.25, 0, Math.PI * 2);
+    cCtx.fill();
+
+    // Inner recessed floor
+    const floorGrad = cCtx.createRadialGradient(
+      cx - r * 0.18,
+      cy - r * 0.18,
+      r * 0.08,
+      cx,
+      cy,
+      r
+    );
+    floorGrad.addColorStop(0, "rgba(96, 106, 120, 0.55)");
+    floorGrad.addColorStop(0.75, "rgba(130, 140, 152, 0.3)");
+    floorGrad.addColorStop(1, "rgba(218, 224, 232, 0.25)");
+    cCtx.fillStyle = floorGrad;
+    cCtx.beginPath();
+    cCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    cCtx.fill();
+
+    // Matching bump crater
+    const bGrad = bCtx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.2);
+    bGrad.addColorStop(0, "rgba(28, 28, 28, 0.85)");
+    bGrad.addColorStop(0.72, "rgba(75, 75, 75, 0.65)");
+    bGrad.addColorStop(0.9, "rgba(220, 220, 220, 0.75)");
+    bGrad.addColorStop(1, "rgba(128, 128, 128, 0)");
+    bCtx.fillStyle = bGrad;
+    bCtx.beginPath();
+    bCtx.arc(cx, cy, r * 1.2, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  const map = new THREE.CanvasTexture(colCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.needsUpdate = true;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.needsUpdate = true;
+
+  return { map, bumpMap };
+}
+
+function createGasPlanetTexture(): THREE.CanvasTexture | null {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0.0, "#334155");
+  grad.addColorStop(0.18, "#64748b");
+  grad.addColorStop(0.32, "#94a3b8");
+  grad.addColorStop(0.44, "#c9965b");
+  grad.addColorStop(0.54, "#e2c39d");
+  grad.addColorStop(0.66, "#9e7346");
+  grad.addColorStop(0.82, "#475569");
+  grad.addColorStop(1.0, "#1e293b");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  const rand = mulberry32(91823);
+  for (let i = 0; i < 42; i++) {
+    const y = rand() * h;
+    const bandH = 2 + rand() * 8;
+    const warm = rand() > 0.45;
+    ctx.fillStyle = warm
+      ? `rgba(229, 154, 60, ${(0.06 + rand() * 0.14).toFixed(2)})`
+      : `rgba(241, 245, 249, ${(0.05 + rand() * 0.12).toFixed(2)})`;
+    ctx.fillRect(0, y, w, bandH);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createPlanetRingTexture(): THREE.CanvasTexture | null {
+  const w = 512;
+  const h = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const img = ctx.createImageData(w, h);
+  for (let x = 0; x < w; x++) {
+    const u = x / (w - 1);
+    let alpha = 0;
+    let r = 203;
+    let g = 186;
+    let b = 162;
+
+    if (u > 0.04 && u < 0.96) {
+      const edgeFade = Math.min((u - 0.04) / 0.1, (0.96 - u) / 0.12, 1);
+      const fine = 0.65 + 0.35 * Math.sin(u * 130) * Math.cos(u * 37);
+      // Cassini-style division gap around u = 0.60..0.67
+      const cassiniGap = u > 0.59 && u < 0.665 ? 0.12 : 1.0;
+      const innerGap = u > 0.28 && u < 0.31 ? 0.35 : 1.0;
+      alpha = Math.min(1, edgeFade * fine * cassiniGap * innerGap * 0.82);
+
+      // Subtle copper-amber inner ring -> cool slate outer ring
+      const warmMix = Math.max(0, 1 - u * 1.15);
+      r = Math.round(148 + warmMix * 84);
+      g = Math.round(163 + warmMix * 16);
+      b = Math.round(184 - warmMix * 96);
+    }
+
+    const aByte = Math.round(alpha * 255);
+    for (let y = 0; y < h; y++) {
+      const idx = (y * w + x) * 4;
+      img.data[idx] = r;
+      img.data[idx + 1] = g;
+      img.data[idx + 2] = b;
+      img.data[idx + 3] = aByte;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createDegreeTicksGeometry(
+  radius: number,
+  segments: number,
+  minorLen: number,
+  majorLen: number
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    const theta = (i / segments) * Math.PI * 2;
+    const isMajor = i % 6 === 0;
+    const len = isMajor ? majorLen : minorLen;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    positions.push(c * radius, s * radius, 0);
+    positions.push(c * (radius + len), s * (radius + len), 0);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  return geo;
+}
+
+function createCrosshairsGeometry(count: number): THREE.BufferGeometry {
+  const rand = mulberry32(77319);
+  const positions: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = (rand() - 0.5) * 24;
+    const y = (rand() - 0.5) * 22;
+    const z = -12 - rand() * 10;
+    const s = 0.08 + rand() * 0.08;
+    positions.push(x - s, y, z, x + s, y, z);
+    positions.push(x, y - s, z, x, y + s, z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  return geo;
+}
+
 function disposeMaterial(material: THREE.Material): void {
   const std = material as THREE.MeshStandardMaterial;
   std.map?.dispose();
@@ -45,6 +292,7 @@ function disposeMaterial(material: THREE.Material): void {
   std.metalnessMap?.dispose();
   std.emissiveMap?.dispose();
   std.aoMap?.dispose();
+  std.bumpMap?.dispose();
   material.dispose();
 }
 
@@ -76,7 +324,7 @@ export default function SpaceScene() {
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = currentTheme === "light" ? 0.96 : 1.08;
+    renderer.toneMappingExposure = currentTheme === "light" ? 0.98 : 1.08;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.domElement.style.display = "block";
@@ -86,7 +334,7 @@ export default function SpaceScene() {
 
     const scene = new THREE.Scene();
 
-    // Studio IBL environment map for crisp vinyl & glossy visor highlights
+    // Studio IBL environment map for crisp astronaut vinyl & glossy visor highlights
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
@@ -98,7 +346,7 @@ export default function SpaceScene() {
       38,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.1,
-      100
+      120
     );
     camera.position.set(0, 0, 6.2);
 
@@ -109,49 +357,61 @@ export default function SpaceScene() {
     const rimDarkColor = new THREE.Color(0xe59a3c);
     const rimLightColor = new THREE.Color(0xa84b08);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
-    keyLight.position.set(4.2, 5.2, 6.8);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+    keyLight.position.set(4.8, 5.4, 6.6);
 
-    const softFill = new THREE.DirectionalLight(0xdbeafe, 0.7);
-    softFill.position.set(-4.2, -1.8, 5.0);
+    const softFill = new THREE.DirectionalLight(0xdbeafe, 0.65);
+    softFill.position.set(-4.6, -2.0, 4.5);
 
     const warmRim = new THREE.DirectionalLight(0xe59a3c, 1.45);
     warmRim.position.set(-4.5, 3.2, -3.5);
 
     scene.add(keyLight, softFill, warmRim);
 
-    // 3-layer circular-sprite parallax starfield -> adapts to Stratosphere celestial chart dots
+    const disposableGeometries: THREE.BufferGeometry[] = [];
+    const disposableMaterials: THREE.Material[] = [];
+    const disposableTextures: THREE.Texture[] = [];
+
+    // =========================================================================
+    // LAYER 1: 3-Layer Starfield + Shooting Star (Deep Space) <-> Celestial Chart (Stratosphere)
+    // =========================================================================
     const starTexture = createStarSpriteTexture();
+    if (starTexture) disposableTextures.push(starTexture);
+
+    const starRand = mulberry32(13379);
     const starConfigs = [
       {
-        count: isMobileInit ? 420 : 950,
-        size: 0.05,
+        count: isMobileInit ? 420 : 980,
+        size: 0.055,
         darkColor: new THREE.Color(0xa1a1aa),
         lightColor: new THREE.Color(0x64748b),
-        darkOpacity: 0.42,
-        lightOpacity: 0.3,
-        spreadZ: [-28, -14] as const,
+        darkOpacity: 0.48,
+        lightOpacity: 0.34,
+        spreadZ: [-30, -15] as const,
         speed: 1.9,
+        twinkleRate: 1.4,
       },
       {
-        count: isMobileInit ? 280 : 620,
-        size: 0.08,
+        count: isMobileInit ? 280 : 660,
+        size: 0.088,
         darkColor: new THREE.Color(0xf4f4f5),
         lightColor: new THREE.Color(0x334155),
-        darkOpacity: 0.7,
-        lightOpacity: 0.36,
-        spreadZ: [-15, -6] as const,
+        darkOpacity: 0.78,
+        lightOpacity: 0.42,
+        spreadZ: [-16, -7] as const,
         speed: 4.2,
+        twinkleRate: 2.1,
       },
       {
-        count: isMobileInit ? 120 : 240,
-        size: 0.11,
+        count: isMobileInit ? 130 : 260,
+        size: 0.12,
         darkColor: new THREE.Color(0xe59a3c),
         lightColor: new THREE.Color(0xa84b08),
-        darkOpacity: 0.58,
-        lightOpacity: 0.44,
-        spreadZ: [-9, -3] as const,
-        speed: 7.2,
+        darkOpacity: 0.64,
+        lightOpacity: 0.48,
+        spreadZ: [-10, -4] as const,
+        speed: 7.0,
+        twinkleRate: 2.8,
       },
     ];
 
@@ -163,18 +423,17 @@ export default function SpaceScene() {
       lightColor: THREE.Color;
       darkOpacity: number;
       lightOpacity: number;
+      twinkleRate: number;
     }[] = [];
-    const disposableGeometries: THREE.BufferGeometry[] = [];
-    const disposableMaterials: THREE.Material[] = [];
 
     for (const cfg of starConfigs) {
       const geo = new THREE.BufferGeometry();
       const positions = new Float32Array(cfg.count * 3);
       for (let i = 0; i < cfg.count; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * 32;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 30;
+        positions[i * 3] = (starRand() - 0.5) * 34;
+        positions[i * 3 + 1] = (starRand() - 0.5) * 30;
         positions[i * 3 + 2] =
-          cfg.spreadZ[0] + Math.random() * (cfg.spreadZ[1] - cfg.spreadZ[0]);
+          cfg.spreadZ[0] + starRand() * (cfg.spreadZ[1] - cfg.spreadZ[0]);
       }
       geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
 
@@ -198,44 +457,350 @@ export default function SpaceScene() {
         lightColor: cfg.lightColor,
         darkOpacity: cfg.darkOpacity,
         lightOpacity: cfg.lightOpacity,
+        twinkleRate: cfg.twinkleRate,
       });
       disposableGeometries.push(geo);
       disposableMaterials.push(mat);
     }
 
-    // Matte orbital trajectory rings -> crisp technical flight diagram vectors in Stratosphere
+    // Subtle deep-space shooting star streak (active in Deep Space, fades out in Stratosphere)
+    const meteorGeo = new THREE.BufferGeometry();
+    meteorGeo.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute([0, 0, 0, -1.6, 0.55, 0], 3)
+    );
+    const meteorMat = new THREE.LineBasicMaterial({
+      color: 0xfef3c7,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const meteorLine = new THREE.Line(meteorGeo, meteorMat);
+    meteorLine.position.set(0, 0, -14);
+    scene.add(meteorLine);
+    disposableGeometries.push(meteorGeo);
+    disposableMaterials.push(meteorMat);
+
+    const meteorState = {
+      active: false,
+      age: 0,
+      duration: 0.85,
+      cooldown: 4.5,
+      startX: 6,
+      startY: 5,
+      vx: -11,
+      vy: -3.8,
+    };
+
+    // Aerospace orbital rings + 72-tick equatorial flight dial + celestial chart crosshairs
     const ringGroup = new THREE.Group();
-    ringGroup.position.set(0, 0, -5.0);
+    ringGroup.position.set(0, 0, -5.8);
 
     const outerRingDark = new THREE.Color(0xf4f4f5);
     const outerRingLight = new THREE.Color(0x0f172a);
     const innerRingDark = new THREE.Color(0xe59a3c);
     const innerRingLight = new THREE.Color(0xa84b08);
 
-    const outerRingGeo = new THREE.TorusGeometry(4.6, 0.007, 8, 128);
+    const outerRingGeo = new THREE.TorusGeometry(4.8, 0.007, 8, 128);
     const outerRingMat = new THREE.MeshBasicMaterial({
       color: currentTheme === "light" ? outerRingLight.clone() : outerRingDark.clone(),
       transparent: true,
-      opacity: currentTheme === "light" ? 0.11 : 0.08,
+      opacity: currentTheme === "light" ? 0.14 : 0.08,
     });
     const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
     outerRing.rotation.set(1.2, 0.3, 0.12);
 
-    const innerRingGeo = new THREE.TorusGeometry(3.3, 0.008, 8, 128);
+    const innerRingGeo = new THREE.TorusGeometry(3.4, 0.008, 8, 128);
     const innerRingMat = new THREE.MeshBasicMaterial({
       color: currentTheme === "light" ? innerRingLight.clone() : innerRingDark.clone(),
       transparent: true,
-      opacity: currentTheme === "light" ? 0.24 : 0.14,
+      opacity: currentTheme === "light" ? 0.28 : 0.15,
     });
     const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
     innerRing.rotation.set(1.38, -0.4, 0.35);
 
-    ringGroup.add(outerRing, innerRing);
-    scene.add(ringGroup);
-    disposableGeometries.push(outerRingGeo, innerRingGeo);
-    disposableMaterials.push(outerRingMat, innerRingMat);
+    const ticksGeo = createDegreeTicksGeometry(4.86, 72, 0.1, 0.24);
+    const ticksMat = new THREE.LineBasicMaterial({
+      color: currentTheme === "light" ? 0x334155 : 0xf4f4f5,
+      transparent: true,
+      opacity: currentTheme === "light" ? 0.24 : 0.07,
+      depthWrite: false,
+    });
+    const degreeTicks = new THREE.LineSegments(ticksGeo, ticksMat);
+    degreeTicks.rotation.copy(outerRing.rotation);
 
-    // Astronaut pivot container
+    ringGroup.add(outerRing, innerRing, degreeTicks);
+    scene.add(ringGroup);
+    disposableGeometries.push(outerRingGeo, innerRingGeo, ticksGeo);
+    disposableMaterials.push(outerRingMat, innerRingMat, ticksMat);
+
+    const crosshairsGeo = createCrosshairsGeometry(isMobileInit ? 14 : 28);
+    const crosshairsMat = new THREE.LineBasicMaterial({
+      color: currentTheme === "light" ? 0x475569 : 0x94a3b8,
+      transparent: true,
+      opacity: currentTheme === "light" ? 0.26 : 0.05,
+      depthWrite: false,
+    });
+    const crosshairs = new THREE.LineSegments(crosshairsGeo, crosshairsMat);
+    scene.add(crosshairs);
+    disposableGeometries.push(crosshairsGeo);
+    disposableMaterials.push(crosshairsMat);
+
+    // =========================================================================
+    // LAYER 2: Hero Curved Planetary Horizon (Custom GLSL Fresnel Atmosphere)
+    // =========================================================================
+    const horizonGroup = new THREE.Group();
+    const horizonRadius = 9.0;
+    const horizonGeo = new THREE.SphereGeometry(horizonRadius, 72, 48);
+
+    const horizonUniforms = {
+      uLightDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
+      uMix: { value: themeMix },
+      uTime: { value: 0 },
+      uOpacity: { value: 1.0 },
+    };
+
+    const horizonMat = new THREE.ShaderMaterial({
+      uniforms: horizonUniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vNormalView = normalize(normalMatrix * normal);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mvPos.xyz;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uLightDir;
+        uniform float uMix;
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        varying vec2 vUv;
+
+        void main() {
+          vec3 N = normalize(vNormalView);
+          vec3 V = normalize(vViewPos);
+          vec3 L = normalize(uLightDir);
+
+          float ndotl = dot(N, L);
+          float daySide = smoothstep(-0.22, 0.72, ndotl);
+          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.1);
+          float rimTight = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 6.0);
+
+          // Subtle drifting stratospheric cloud bands
+          float cloud1 = sin(vUv.y * 28.0 + sin(vUv.x * 10.0 + uTime * 0.04) * 1.4) * 0.5 + 0.5;
+          float cloud2 = sin(vUv.y * 54.0 - vUv.x * 16.0 - uTime * 0.025) * 0.5 + 0.5;
+          float clouds = smoothstep(0.48, 0.85, cloud1 * 0.65 + cloud2 * 0.35);
+
+          // Deep Space palette (midnight planet + sapphire/amber twilight rim)
+          vec3 darkShadow = vec3(0.024, 0.032, 0.055);
+          vec3 darkLit = vec3(0.085, 0.135, 0.22);
+          vec3 darkBody = mix(darkShadow, darkLit, daySide);
+          darkBody += vec3(0.16, 0.22, 0.32) * clouds * daySide * 0.26;
+          vec3 darkRimCol = mix(vec3(0.22, 0.58, 0.92), vec3(0.90, 0.60, 0.24), clamp(daySide * 1.1, 0.0, 1.0));
+          vec3 darkFinal = darkBody + darkRimCol * (fresnel * 0.95 + rimTight * 0.65);
+          float darkAlpha = clamp(0.84 + fresnel * 0.16, 0.0, 0.96);
+
+          // Stratosphere palette (sunlit Earth-limb curvature from ISS cupola)
+          vec3 lightShadow = vec3(0.54, 0.64, 0.78);
+          vec3 lightLit = vec3(0.76, 0.84, 0.93);
+          vec3 lightBody = mix(lightShadow, lightLit, daySide);
+          lightBody += vec3(0.98, 0.99, 1.0) * clouds * daySide * 0.34;
+          vec3 lightRimCol = mix(vec3(0.18, 0.42, 0.78), vec3(0.66, 0.30, 0.04), rimTight * 0.55);
+          vec3 lightFinal = mix(lightBody, lightRimCol, fresnel * 0.72);
+          float lightAlpha = clamp(0.26 + fresnel * 0.56 + rimTight * 0.16, 0.0, 0.88);
+
+          vec3 col = mix(darkFinal, lightFinal, uMix);
+          float alpha = mix(darkAlpha, lightAlpha, uMix) * uOpacity;
+
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
+    horizonGroup.add(horizonMesh);
+
+    // Thin orbital atmosphere halo shell
+    const atmoGeo = new THREE.SphereGeometry(horizonRadius * 1.022, 64, 40);
+    const atmoMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMix: horizonUniforms.uMix,
+        uOpacity: horizonUniforms.uOpacity,
+      },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vNormalView = normalize(normalMatrix * normal);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mvPos.xyz;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uMix;
+        uniform float uOpacity;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vec3 N = normalize(vNormalView);
+          vec3 V = normalize(vViewPos);
+          float rim = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 4.2);
+          vec3 darkGlow = vec3(0.32, 0.68, 0.98);
+          vec3 lightGlow = vec3(0.20, 0.46, 0.82);
+          vec3 col = mix(darkGlow, lightGlow, uMix);
+          float alpha = rim * mix(0.55, 0.38, uMix) * uOpacity;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    const atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
+    horizonGroup.add(atmoMesh);
+
+    horizonGroup.position.set(-2.4, -11.9, -12.5);
+    scene.add(horizonGroup);
+    disposableGeometries.push(horizonGeo, atmoGeo);
+    disposableMaterials.push(horizonMat, atmoMat);
+
+    // =========================================================================
+    // LAYER 3: Mid-Scroll Procedural Cratered Moon + Orbiting Micro-Satellite
+    // =========================================================================
+    const moonGroup = new THREE.Group();
+    const moonTextures = createMoonTextures();
+    if (moonTextures) {
+      disposableTextures.push(moonTextures.map, moonTextures.bumpMap);
+    }
+
+    const moonGeo = new THREE.SphereGeometry(1.12, 48, 48);
+    const moonMat = new THREE.MeshStandardMaterial({
+      map: moonTextures?.map ?? null,
+      bumpMap: moonTextures?.bumpMap ?? null,
+      bumpScale: 0.038,
+      color: 0xd8dee9,
+      roughness: 0.92,
+      metalness: 0.04,
+      envMapIntensity: currentTheme === "light" ? 0.32 : 0.42,
+    });
+    const moonMesh = new THREE.Mesh(moonGeo, moonMat);
+    moonGroup.add(moonMesh);
+
+    // Inclined hairline satellite orbit ring around the moon
+    const satOrbitPts: THREE.Vector3[] = [];
+    const satOrbitR = 1.62;
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      satOrbitPts.push(new THREE.Vector3(Math.cos(a) * satOrbitR, 0, Math.sin(a) * satOrbitR));
+    }
+    const satOrbitGeo = new THREE.BufferGeometry().setFromPoints(satOrbitPts);
+    const satOrbitMat = new THREE.LineBasicMaterial({
+      color: currentTheme === "light" ? 0x475569 : 0xe59a3c,
+      transparent: true,
+      opacity: currentTheme === "light" ? 0.34 : 0.28,
+      depthWrite: false,
+    });
+    const satOrbitLoop = new THREE.LineLoop(satOrbitGeo, satOrbitMat);
+
+    const satTiltGroup = new THREE.Group();
+    satTiltGroup.rotation.set(0.46, 0.25, -0.28);
+    satTiltGroup.add(satOrbitLoop);
+
+    // Geometric micro-satellite (metallic bus + dual solar panels + amber telemetry beacon)
+    const satCraft = new THREE.Group();
+    const satBodyGeo = new THREE.BoxGeometry(0.11, 0.08, 0.11);
+    const satBodyMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.72,
+      roughness: 0.28,
+    });
+    const satBody = new THREE.Mesh(satBodyGeo, satBodyMat);
+
+    const satPanelGeo = new THREE.BoxGeometry(0.36, 0.012, 0.1);
+    const satPanelMat = new THREE.MeshStandardMaterial({
+      color: 0x1d4ed8,
+      metalness: 0.45,
+      roughness: 0.25,
+    });
+    const satLeftPanel = new THREE.Mesh(satPanelGeo, satPanelMat);
+    satLeftPanel.position.x = -0.26;
+    const satRightPanel = new THREE.Mesh(satPanelGeo, satPanelMat);
+    satRightPanel.position.x = 0.26;
+
+    const satBeaconGeo = new THREE.SphereGeometry(0.026, 10, 10);
+    const satBeaconMat = new THREE.MeshBasicMaterial({ color: 0xe59a3c });
+    const satBeacon = new THREE.Mesh(satBeaconGeo, satBeaconMat);
+    satBeacon.position.y = 0.068;
+
+    satCraft.add(satBody, satLeftPanel, satRightPanel, satBeacon);
+    satTiltGroup.add(satCraft);
+    moonGroup.add(satTiltGroup);
+
+    moonGroup.position.set(5.2, -9.0, -8.0);
+    scene.add(moonGroup);
+    disposableGeometries.push(moonGeo, satOrbitGeo, satBodyGeo, satPanelGeo, satBeaconGeo);
+    disposableMaterials.push(moonMat, satOrbitMat, satBodyMat, satPanelMat, satBeaconMat);
+
+    // =========================================================================
+    // LAYER 4: Lower-Scroll Tilted Ringed Planet (Saturn-class Silhouette)
+    // =========================================================================
+    const saturnGroup = new THREE.Group();
+    const gasTex = createGasPlanetTexture();
+    const ringTex = createPlanetRingTexture();
+    if (gasTex) disposableTextures.push(gasTex);
+    if (ringTex) disposableTextures.push(ringTex);
+
+    const saturnGeo = new THREE.SphereGeometry(1.22, 48, 48);
+    const saturnMat = new THREE.MeshStandardMaterial({
+      map: gasTex ?? null,
+      roughness: 0.86,
+      metalness: 0.05,
+      envMapIntensity: currentTheme === "light" ? 0.34 : 0.44,
+    });
+    const saturnMesh = new THREE.Mesh(saturnGeo, saturnMat);
+
+    const ringInner = 1.62;
+    const ringOuter = 2.88;
+    const saturnRingGeo = new THREE.RingGeometry(ringInner, ringOuter, 96, 1);
+    const rPos = saturnRingGeo.attributes.position;
+    const rUv = saturnRingGeo.attributes.uv;
+    const tmpVec = new THREE.Vector3();
+    for (let i = 0; i < rPos.count; i++) {
+      tmpVec.fromBufferAttribute(rPos, i);
+      const u = (tmpVec.length() - ringInner) / (ringOuter - ringInner);
+      rUv.setXY(i, u, 0.5);
+    }
+    rUv.needsUpdate = true;
+
+    const saturnRingMat = new THREE.MeshBasicMaterial({
+      map: ringTex ?? null,
+      transparent: true,
+      opacity: currentTheme === "light" ? 0.88 : 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const saturnRingMesh = new THREE.Mesh(saturnRingGeo, saturnRingMat);
+    saturnRingMesh.rotation.x = Math.PI / 2;
+
+    saturnGroup.add(saturnMesh, saturnRingMesh);
+    saturnGroup.rotation.set(0.38, 0.18, -0.32);
+    saturnGroup.position.set(-5.6, -12.0, -9.5);
+    scene.add(saturnGroup);
+    disposableGeometries.push(saturnGeo, saturnRingGeo);
+    disposableMaterials.push(saturnMat, saturnRingMat);
+
+    // =========================================================================
+    // LAYER 5: DOM-Docked 3D Astronaut Pivot
+    // =========================================================================
     const astroPivot = new THREE.Group();
     astroPivot.scale.setScalar(0.001);
     scene.add(astroPivot);
@@ -248,22 +813,34 @@ export default function SpaceScene() {
     const astroStdMaterials: THREE.MeshStandardMaterial[] = [];
     let mixer: THREE.AnimationMixer | null = null;
 
+    const ticksDarkCol = new THREE.Color(0xf4f4f5);
+    const ticksLightCol = new THREE.Color(0x334155);
+    const crossDarkCol = new THREE.Color(0x94a3b8);
+    const crossLightCol = new THREE.Color(0x475569);
+    const satOrbitDarkCol = new THREE.Color(0xe59a3c);
+    const satOrbitLightCol = new THREE.Color(0x475569);
+
     const applySceneTheme = (mix: number, isLightBlend: boolean) => {
-      renderer.toneMappingExposure = 1.08 + (0.96 - 1.08) * mix;
+      renderer.toneMappingExposure = 1.08 + (0.98 - 1.08) * mix;
 
       keyLight.color.lerpColors(keyDarkColor, keyLightColor, mix);
-      keyLight.intensity = 1.6 + (1.85 - 1.6) * mix;
+      keyLight.intensity = 1.65 + (1.9 - 1.65) * mix;
 
       softFill.color.lerpColors(fillDarkColor, fillLightColor, mix);
-      softFill.intensity = 0.7 + (0.36 - 0.7) * mix;
+      softFill.intensity = 0.65 + (0.34 - 0.65) * mix;
 
       warmRim.color.lerpColors(rimDarkColor, rimLightColor, mix);
-      warmRim.intensity = 1.45 + (1.2 - 1.45) * mix;
+      warmRim.intensity = 1.45 + (1.18 - 1.45) * mix;
 
       const envInt = 0.95 + (0.62 - 0.95) * mix;
       for (const m of astroStdMaterials) {
         m.envMapIntensity = envInt;
       }
+
+      moonMat.envMapIntensity = 0.42 + (0.28 - 0.42) * mix;
+      saturnMat.envMapIntensity = 0.44 + (0.32 - 0.44) * mix;
+      saturnRingMat.opacity = 0.78 + (0.88 - 0.78) * mix;
+      horizonUniforms.uMix.value = mix;
 
       const targetBlend = isLightBlend ? THREE.NormalBlending : THREE.AdditiveBlending;
       for (const layer of starLayers) {
@@ -277,10 +854,19 @@ export default function SpaceScene() {
       }
 
       outerRingMat.color.lerpColors(outerRingDark, outerRingLight, mix);
-      outerRingMat.opacity = 0.08 + (0.11 - 0.08) * mix;
+      outerRingMat.opacity = 0.08 + (0.14 - 0.08) * mix;
 
       innerRingMat.color.lerpColors(innerRingDark, innerRingLight, mix);
-      innerRingMat.opacity = 0.14 + (0.24 - 0.14) * mix;
+      innerRingMat.opacity = 0.15 + (0.28 - 0.15) * mix;
+
+      ticksMat.color.lerpColors(ticksDarkCol, ticksLightCol, mix);
+      ticksMat.opacity = 0.07 + (0.24 - 0.07) * mix;
+
+      crosshairsMat.color.lerpColors(crossDarkCol, crossLightCol, mix);
+      crosshairsMat.opacity = 0.05 + (0.26 - 0.05) * mix;
+
+      satOrbitMat.color.lerpColors(satOrbitDarkCol, satOrbitLightCol, mix);
+      satOrbitMat.opacity = 0.28 + (0.36 - 0.28) * mix;
     };
 
     applySceneTheme(themeMix, currentTheme === "light");
@@ -291,8 +877,9 @@ export default function SpaceScene() {
     };
     refreshDocks();
 
-    const getVisibleWorldBounds = () => {
-      const worldH = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
+    const getVisibleWorldBounds = (zPlane = 0) => {
+      const dist = Math.max(1, camera.position.z - zPlane);
+      const worldH = 2 * Math.tan((camera.fov * Math.PI) / 360) * dist;
       const worldW = worldH * camera.aspect;
       return { worldW, worldH };
     };
@@ -324,7 +911,7 @@ export default function SpaceScene() {
 
     const resolveTargetPose = () => {
       if (dockElements.length === 0) refreshDocks();
-      const { worldW, worldH } = getVisibleWorldBounds();
+      const { worldW, worldH } = getVisibleWorldBounds(0);
       const vh = Math.max(1, window.innerHeight);
       const vpCenterY = vh * 0.48;
 
@@ -421,6 +1008,52 @@ export default function SpaceScene() {
       };
     };
 
+    const updateCelestialBodies = (scrollP: number, time: number, px: number, py: number) => {
+      const mobile = window.innerWidth < 768;
+
+      // 1. Hero Planetary Horizon (gently recedes as you lift off into deeper orbit)
+      const hBounds = getVisibleWorldBounds(-12.5);
+      const horizonFade = 1 - Math.min(1, Math.max(0, (scrollP - 0.06) / 0.28));
+      horizonUniforms.uTime.value = time;
+      horizonUniforms.uOpacity.value = horizonFade;
+      horizonGroup.visible = horizonFade > 0.01;
+      horizonGroup.position.set(
+        -Math.min(hBounds.worldW * 0.22, 3.8) - px * 0.28,
+        -11.75 - scrollP * 7.5 + py * 0.16,
+        -12.5
+      );
+      horizonMesh.rotation.y = time * 0.022;
+
+      // 2. Cratered Moon + Orbiting Micro-Satellite (01 Systems -> 02 Stack)
+      const mBounds = getVisibleWorldBounds(-8.0);
+      const moonX = mobile
+        ? mBounds.worldW * 0.28
+        : Math.min(mBounds.worldW * 0.36, 6.2);
+      const moonY = (scrollP - 0.37) * 19.5;
+      moonGroup.scale.setScalar(mobile ? 0.68 : 1.0);
+      moonGroup.position.set(moonX - px * 0.22, moonY + py * 0.14, -8.0);
+      moonMesh.rotation.y = time * 0.065;
+
+      const satAngle = time * 0.55 + scrollP * 4.5;
+      satCraft.position.set(
+        Math.cos(satAngle) * satOrbitR,
+        0,
+        Math.sin(satAngle) * satOrbitR
+      );
+      satCraft.rotation.y = -satAngle;
+
+      // 3. Tilted Ringed Planet (03 Experience -> Beyond Code / Footer)
+      const sBounds = getVisibleWorldBounds(-9.5);
+      const saturnX = mobile
+        ? -sBounds.worldW * 0.26
+        : -Math.min(sBounds.worldW * 0.35, 6.5);
+      const saturnY = (scrollP - 0.78) * 18.5;
+      saturnGroup.scale.setScalar(mobile ? 0.66 : 1.0);
+      saturnGroup.position.set(saturnX - px * 0.26, saturnY + py * 0.14, -9.5);
+      saturnMesh.rotation.y = time * 0.045;
+      saturnRingMesh.rotation.z = time * 0.015;
+    };
+
     const initial = resolveTargetPose();
     const state = {
       x: initial.x,
@@ -433,6 +1066,7 @@ export default function SpaceScene() {
     };
     astroPivot.position.set(state.x, state.y, state.z);
     astroPivot.rotation.set(state.pitch, state.yaw + entrySpin, state.roll);
+    updateCelestialBodies(0, 0, 0, 0);
 
     const loader = new GLTFLoader();
     loader.load(
@@ -468,7 +1102,6 @@ export default function SpaceScene() {
           }
         });
 
-        // Turn +X-facing GLB model by -90 deg Y so its visor faces straight at the viewer (+Z)
         const alignGroup = new THREE.Group();
         alignGroup.add(model);
         alignGroup.rotation.y = -Math.PI / 2;
@@ -493,7 +1126,7 @@ export default function SpaceScene() {
       },
       undefined,
       () => {
-        // Keep starfield and orbital rings active if GLB fetch fails
+        // Keep procedural space environment active even if GLB fails
       }
     );
 
@@ -503,7 +1136,6 @@ export default function SpaceScene() {
       targetThemeMix = currentTheme === "light" ? 1 : 0;
 
       if (detail?.spin && !prefersReduced) {
-        // Smooth 360-deg zero-G roll (clockwise for Stratosphere sunrise, counter-clockwise for Deep Space)
         themeSpin += currentTheme === "light" ? Math.PI * 2 : -Math.PI * 2;
       }
 
@@ -537,6 +1169,7 @@ export default function SpaceScene() {
         astroPivot.position.set(snap.x, snap.y, snap.z);
         astroPivot.rotation.set(snap.pitch, snap.yaw, snap.roll);
         astroPivot.scale.setScalar(snap.scale * entryScale);
+        updateCelestialBodies(smoothScrollProgress, 0, 0, 0);
         renderer.render(scene, camera);
       }
     };
@@ -572,6 +1205,7 @@ export default function SpaceScene() {
       pointer.smoothX += (pointer.x - pointer.smoothX) * slowDamp;
       pointer.smoothY += (pointer.y - pointer.smoothY) * slowDamp;
 
+      // Update astronaut pose
       const target = resolveTargetPose();
       state.x += (target.x - state.x) * damp;
       state.y += (target.y - state.y) * damp;
@@ -604,15 +1238,60 @@ export default function SpaceScene() {
       );
       astroPivot.scale.setScalar(state.scale * entryScale);
 
+      // Update procedural celestial landmarks
+      updateCelestialBodies(smoothScrollProgress, time, pointer.smoothX, pointer.smoothY);
+
+      // Update starfield parallax + gentle twinkle
       for (let i = 0; i < starLayers.length; i++) {
         const layer = starLayers[i];
         layer.points.position.y = smoothScrollProgress * layer.speed;
         layer.points.position.x = -pointer.smoothX * (0.1 + i * 0.1);
         layer.points.rotation.y = time * (0.006 + i * 0.003);
+        const baseOp =
+          layer.darkOpacity + (layer.lightOpacity - layer.darkOpacity) * themeMix;
+        const twinkle = 1 + Math.sin(time * layer.twinkleRate + i * 2.1) * (0.1 * (1 - themeMix));
+        layer.mat.opacity = Math.min(1, baseOp * twinkle);
+      }
+
+      crosshairs.position.y = smoothScrollProgress * 2.8;
+      crosshairs.position.x = -pointer.smoothX * 0.14;
+
+      // Occasional shooting star in Deep Space
+      if (themeMix < 0.35) {
+        if (!meteorState.active) {
+          meteorState.cooldown -= dt;
+          if (meteorState.cooldown <= 0) {
+            meteorState.active = true;
+            meteorState.age = 0;
+            meteorState.startX = 4 + Math.random() * 8;
+            meteorState.startY = 2.5 + Math.random() * 4;
+            meteorState.vx = -(9 + Math.random() * 5);
+            meteorState.vy = -(2.8 + Math.random() * 2.2);
+          }
+        } else {
+          meteorState.age += dt;
+          const p = meteorState.age / meteorState.duration;
+          if (p >= 1) {
+            meteorState.active = false;
+            meteorState.cooldown = 6.5 + Math.random() * 4.5;
+            meteorMat.opacity = 0;
+          } else {
+            meteorLine.position.set(
+              meteorState.startX + meteorState.vx * meteorState.age,
+              meteorState.startY + meteorState.vy * meteorState.age,
+              -14
+            );
+            meteorMat.opacity = Math.sin(p * Math.PI) * 0.62 * (1 - themeMix);
+          }
+        }
+      } else {
+        meteorMat.opacity = 0;
       }
 
       ringGroup.position.y = smoothScrollProgress * 1.2 - 0.4;
-      outerRing.rotation.z = 0.12 + time * 0.035 + smoothScrollProgress * 0.7;
+      const outerZ = 0.12 + time * 0.035 + smoothScrollProgress * 0.7;
+      outerRing.rotation.z = outerZ;
+      degreeTicks.rotation.z = outerZ;
       innerRing.rotation.z = 0.35 - time * 0.05 - smoothScrollProgress * 1.0;
 
       renderer.render(scene, camera);
@@ -633,7 +1312,7 @@ export default function SpaceScene() {
 
       mixer?.stopAllAction();
       envTarget.dispose();
-      starTexture?.dispose();
+      disposableTextures.forEach((t) => t.dispose());
       disposableGeometries.forEach((g) => g.dispose());
       disposableMaterials.forEach((m) => m.dispose());
 
