@@ -42,7 +42,6 @@ export default function BeyondCodeSection() {
                   src={slot.mediaUrl}
                   poster={slot.posterUrl}
                   controls
-                  muted
                   playsInline
                   preload="metadata"
                   className="aspect-video w-full bg-surface object-cover"

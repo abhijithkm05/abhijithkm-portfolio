@@ -14,10 +14,11 @@ export const BEYOND_CODE_SLOTS: BeyondCodeSlot[] = [
   {
     id: "CREATIVE_SLOT_01",
     index: "01",
-    title: "4K sequence",
+    title: "ShadowList product reel",
     medium: "4K edit",
-    mediaUrl: "",
-    mediaType: "placeholder",
+    mediaUrl: "/media/beyond-code/shadowlist-evergreen.mp4",
+    mediaType: "video",
+    posterUrl: "/media/beyond-code/shadowlist-evergreen-poster.jpg",
   },
   {
     id: "CREATIVE_SLOT_02",
