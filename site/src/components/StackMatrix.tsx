@@ -4,15 +4,15 @@ export default function StackMatrix() {
   return (
     <section id="stack" className="reveal-section border-b border-line py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
-        <div className="grid items-center gap-8 pb-12 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-[1fr_96px] items-center gap-4 pb-10 sm:grid-cols-[1fr_144px] sm:gap-6 lg:grid-cols-12 lg:gap-10 lg:pb-12">
           <div className="min-w-0 lg:col-span-7">
-            <p className="font-mono text-xs text-accent">
+            <p className="font-mono text-[11px] text-accent sm:text-xs">
               Capabilities backed by shipped code
             </p>
-            <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">
+            <h2 className="mt-1.5 max-w-xl text-xl font-semibold tracking-[-0.02em] text-ink sm:mt-2 sm:text-3xl lg:text-4xl">
               Engineering stack
             </h2>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-ink-secondary sm:text-base">
+            <p className="mt-2 max-w-lg text-xs leading-relaxed text-ink-secondary sm:mt-3 sm:text-base">
               Every language, framework, and runtime below is actively shipped in production repositories across web, Windows desktop, and CI pipelines.
             </p>
           </div>
@@ -20,11 +20,11 @@ export default function StackMatrix() {
           <div
             data-astro-dock="stack"
             data-astro-yaw="-0.16"
-            className="relative flex h-[200px] items-center justify-end sm:h-[240px] lg:col-span-5"
+            className="relative flex h-[126px] items-center justify-end sm:h-[168px] lg:col-span-5 lg:h-[240px]"
           >
             <span
               aria-hidden="true"
-              className="select-none font-mono text-7xl font-medium tabular text-ghost sm:text-8xl"
+              className="select-none font-mono text-5xl font-medium tabular text-ghost sm:text-7xl lg:text-8xl"
             >
               02
             </span>

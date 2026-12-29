@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import gsap from "gsap";
 import { getTheme, type ThemeMode } from "../utils/theme";
 
-type ClipKey = "idle" | "talking" | "turn";
+type ClipKey = "idle" | "talking" | "turn" | "point";
 
 interface DockMetrics {
   index: number;
@@ -286,24 +286,54 @@ function getSectionGazeIntent(
 ): { yaw: number; pitch: number } {
   switch (name) {
     case "hero":
-      return { yaw: -0.22, pitch: 0.04 };
+      // Right of Hero headline: turn slightly left toward headline
+      return { yaw: -0.28, pitch: 0.04 };
     case "systems":
-      return { yaw: 0.42, pitch: 0.08 };
+      // Left of 01 Systems: angle +47 deg right so Pointing Forward points directly at heading
+      return { yaw: 0.82, pitch: 0.04 };
     case "stack":
-      return { yaw: -0.42, pitch: 0.08 };
+      // Right of 02 Stack: angle -47 deg left so Pointing Forward points directly at heading
+      return { yaw: -0.82, pitch: 0.04 };
     case "experience":
-      return { yaw: 0.42, pitch: 0.07 };
+      // Left of 03 Experience: angle +47 deg right so Pointing Forward points directly at heading
+      return { yaw: 0.82, pitch: 0.04 };
     case "footer":
+      // Centered finale: face visitor warmly while presenting CTA
       return { yaw: 0.0, pitch: -0.04 };
     default:
-      return { yaw: fallbackYaw * 1.6, pitch: 0.04 };
+      return { yaw: fallbackYaw * 1.8, pitch: 0.04 };
   }
 }
 
-function stabilizeMixamoClip(source: THREE.AnimationClip): THREE.AnimationClip {
-  const clip = source.clone();
-  for (const track of clip.tracks) {
-    // Keep vertical breathing/bounce on Hips, lock horizontal X/Z drift so he stays docked
+function normalizeMixamoBoneKey(name: string): string {
+  return name.replace(/^mixamorig[:_]?/i, "").toLowerCase();
+}
+
+function retargetMixamoClip(
+  source: THREE.AnimationClip,
+  targetRoot: THREE.Object3D
+): THREE.AnimationClip {
+  const boneNameMap = new Map<string, string>();
+  targetRoot.traverse((obj) => {
+    if (!obj.name) return;
+    boneNameMap.set(normalizeMixamoBoneKey(obj.name), obj.name);
+  });
+
+  const remappedTracks: THREE.KeyframeTrack[] = [];
+
+  for (const rawTrack of source.tracks) {
+    const dotIdx = rawTrack.name.indexOf(".");
+    if (dotIdx <= 0) continue;
+    const rawNode = rawTrack.name.slice(0, dotIdx);
+    const prop = rawTrack.name.slice(dotIdx + 1);
+    const matchedNode = boneNameMap.get(normalizeMixamoBoneKey(rawNode));
+    // Drop tracks targeting missing finger bones cleanly (e.g. 57-bone clip on 25-bone rig)
+    if (!matchedNode) continue;
+
+    const track = rawTrack.clone();
+    track.name = `${matchedNode}.${prop}`;
+
+    // Lock horizontal X/Z root drift on Hips so the astronaut stays centered on every dock
     if (track instanceof THREE.VectorKeyframeTrack && /hips\.position$/i.test(track.name)) {
       const vals = track.values;
       if (vals.length >= 3) {
@@ -315,8 +345,10 @@ function stabilizeMixamoClip(source: THREE.AnimationClip): THREE.AnimationClip {
         }
       }
     }
+    remappedTracks.push(track);
   }
-  return clip;
+
+  return new THREE.AnimationClip(source.name, source.duration, remappedTracks);
 }
 
 function disposeMaterial(material: THREE.Material): void {
@@ -926,7 +958,7 @@ export default function SpaceScene() {
       const prevAction = activeClipKey ? actions[activeClipKey] : null;
       nextAction.enabled = true;
       nextAction.reset();
-      nextAction.setEffectiveTimeScale(desired === "turn" ? 0.92 : 1.0);
+      nextAction.setEffectiveTimeScale(desired === "point" ? 0.9 : desired === "turn" ? 0.92 : 1.0);
       nextAction.setEffectiveWeight(1.0);
       nextAction.play();
 
@@ -939,14 +971,13 @@ export default function SpaceScene() {
     const resolveDesiredClip = (dockName: string, dwellSec: number): ClipKey => {
       switch (dockName) {
         case "hero":
-          // Greet with Cocky Head Turn on landing, then settle smoothly into Unarmed Idle 01
-          return dwellSec < 3.8 && actions.turn ? "turn" : "idle";
+          return dwellSec < 3.4 && actions.turn ? "turn" : "idle";
         case "systems":
         case "stack":
+        case "experience":
+          return actions.point ? "point" : actions.talking ? "talking" : "idle";
         case "footer":
           return actions.talking ? "talking" : "idle";
-        case "experience":
-          return actions.turn ? "turn" : "idle";
         default:
           return "idle";
       }
@@ -1034,8 +1065,11 @@ export default function SpaceScene() {
       index: number,
       worldW: number,
       worldH: number
-    ): DockMetrics => {
+    ): DockMetrics | null => {
       const rect = el.getBoundingClientRect();
+      // Ignore responsive CSS-hidden docks (lg:hidden / hidden lg:flex)
+      if (rect.width < 4 || rect.height < 4) return null;
+
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       const cx = rect.left + rect.width / 2;
@@ -1046,12 +1080,16 @@ export default function SpaceScene() {
 
       const dockWorldW = (rect.width / vw) * worldW;
       const dockWorldH = (rect.height / vh) * worldH;
-      const fitScale = Math.min(Math.max(Math.min(dockWorldW, dockWorldH) * 0.5, 0.44), 1.08);
+      // Fit proportionally to both mobile compact docks and desktop open stages
+      const scaleByH = (dockWorldH * 0.92) / 1.95;
+      const scaleByW = (dockWorldW * 1.06) / 1.45;
+      const fitScale = Math.min(Math.max(Math.min(scaleByH, scaleByW), 0.22), 1.05);
 
       const name = el.dataset.astroDock || `dock-${index}`;
       const yaw = Number.parseFloat(el.dataset.astroYaw || "0") || 0;
       const intent = getSectionGazeIntent(name, yaw);
-      const onScreen = rect.bottom > 48 && rect.top < vh - 48;
+      const margin = vw < 768 ? 28 : 48;
+      const onScreen = rect.bottom > margin && rect.top < vh - margin;
 
       return {
         index,
@@ -1073,7 +1111,17 @@ export default function SpaceScene() {
       const vh = Math.max(1, window.innerHeight);
       const vpCenterY = vh * 0.48;
 
-      if (dockElements.length === 0) {
+      const measured: DockMetrics[] = [];
+      let activeIdx = 0;
+      for (const el of dockElements) {
+        const m = measureDock(el, activeIdx, worldW, worldH);
+        if (m) {
+          measured.push(m);
+          activeIdx++;
+        }
+      }
+
+      if (measured.length === 0) {
         return {
           x: 0,
           y: 0,
@@ -1088,7 +1136,6 @@ export default function SpaceScene() {
         };
       }
 
-      const measured = dockElements.map((el, idx) => measureDock(el, idx, worldW, worldH));
       const visible = measured.filter((m) => m.onScreen);
 
       if (visible.length === 1) {
@@ -1100,7 +1147,7 @@ export default function SpaceScene() {
           scale: d.scale,
           baseYaw: d.index * Math.PI * 2,
           bodyGazeYaw: d.gazeYaw,
-          roll: -d.gazeYaw * 0.04,
+          roll: -d.gazeYaw * 0.035,
           pitch: d.gazePitch,
           dockName: d.name,
           inTransit: false,
@@ -1141,7 +1188,7 @@ export default function SpaceScene() {
           scale: bScale / totalW,
           baseYaw: bBaseYaw / totalW,
           bodyGazeYaw: gYaw,
-          roll: -gYaw * 0.04,
+          roll: -gYaw * 0.035,
           pitch: bGazePitch / totalW,
           dockName: primary.name,
           inTransit: false,
@@ -1166,7 +1213,7 @@ export default function SpaceScene() {
           scale: d.scale,
           baseYaw: 0,
           bodyGazeYaw: d.gazeYaw,
-          roll: -d.gazeYaw * 0.04,
+          roll: -d.gazeYaw * 0.035,
           pitch: d.gazePitch,
           dockName: d.name,
           inTransit: false,
@@ -1181,7 +1228,7 @@ export default function SpaceScene() {
           scale: d.scale,
           baseYaw: d.index * Math.PI * 2,
           bodyGazeYaw: d.gazeYaw,
-          roll: -d.gazeYaw * 0.04,
+          roll: -d.gazeYaw * 0.035,
           pitch: d.gazePitch,
           dockName: d.name,
           inTransit: false,
@@ -1205,7 +1252,7 @@ export default function SpaceScene() {
         z: -1.55 * arc,
         scale: (prev.scale + (next.scale - prev.scale) * s) * (1 - 0.14 * arc),
         baseYaw: prevBase + (nextBase - prevBase) * s,
-        bodyGazeYaw: gYaw * 0.65,
+        bodyGazeYaw: gYaw * 0.55,
         roll: -Math.sign(dx) * 0.18 * arc,
         pitch: gPitch + 0.1 * arc,
         dockName: "transit",
@@ -1229,11 +1276,12 @@ export default function SpaceScene() {
       horizonMesh.rotation.y = time * 0.022;
 
       const mBounds = getVisibleWorldBounds(-8.0);
+      // Keep moon tucked neatly on the right edge on mobile so subtitle contrast stays crisp
       const moonX = mobile
-        ? mBounds.worldW * 0.28
+        ? mBounds.worldW * 0.48
         : Math.min(mBounds.worldW * 0.36, 6.2);
-      const moonY = (scrollP - 0.37) * 19.5;
-      moonGroup.scale.setScalar(mobile ? 0.68 : 1.0);
+      const moonY = (scrollP - (mobile ? 0.33 : 0.37)) * 19.5;
+      moonGroup.scale.setScalar(mobile ? 0.52 : 1.0);
       moonGroup.position.set(moonX - px * 0.22, moonY + py * 0.14, -8.0);
       moonMesh.rotation.y = time * 0.065;
 
@@ -1247,10 +1295,10 @@ export default function SpaceScene() {
 
       const sBounds = getVisibleWorldBounds(-9.5);
       const saturnX = mobile
-        ? -sBounds.worldW * 0.26
+        ? -sBounds.worldW * 0.34
         : -Math.min(sBounds.worldW * 0.35, 6.5);
       const saturnY = (scrollP - 0.78) * 18.5;
-      saturnGroup.scale.setScalar(mobile ? 0.66 : 1.0);
+      saturnGroup.scale.setScalar(mobile ? 0.56 : 1.0);
       saturnGroup.position.set(saturnX - px * 0.26, saturnY + py * 0.14, -9.5);
       saturnMesh.rotation.y = time * 0.045;
       saturnRingMesh.rotation.z = time * 0.015;
@@ -1276,7 +1324,7 @@ export default function SpaceScene() {
     const fbxLoader = new FBXLoader();
     fbxLoader.setResourcePath("/models/");
 
-    const loadExtraClip = (url: string, key: ClipKey) => {
+    const loadExtraClip = (url: string, key: ClipKey, targetRoot: THREE.Object3D) => {
       fbxLoader.load(
         url,
         (extraFbx) => {
@@ -1285,14 +1333,15 @@ export default function SpaceScene() {
             return;
           }
           if (mixer && extraFbx.animations.length > 0) {
-            const clip = stabilizeMixamoClip(extraFbx.animations[0]);
-            const action = mixer.clipAction(clip);
-            action.setLoop(THREE.LoopRepeat, Infinity);
-            actions[key] = action;
-            // Immediately sync if this clip is the desired clip for the current dock
-            const wanted = resolveDesiredClip(state.lastDock, dockDwellTime);
-            if (wanted === key) {
-              fadeToClip(key, 0.5);
+            const clip = retargetMixamoClip(extraFbx.animations[0], targetRoot);
+            if (clip.tracks.length > 0) {
+              const action = mixer.clipAction(clip);
+              action.setLoop(THREE.LoopRepeat, Infinity);
+              actions[key] = action;
+              const wanted = resolveDesiredClip(state.lastDock, dockDwellTime);
+              if (wanted === key) {
+                fadeToClip(key, 0.5);
+              }
             }
           }
           disposeObject3D(extraFbx);
@@ -1305,7 +1354,7 @@ export default function SpaceScene() {
     };
 
     fbxLoader.load(
-      "/models/astronaut-idle.fbx?v=4",
+      "/models/astronaut-idle.fbx?v=5",
       (fbx) => {
         if (disposed) {
           disposeObject3D(fbx);
@@ -1365,7 +1414,7 @@ export default function SpaceScene() {
 
         mixer = new THREE.AnimationMixer(fbx);
         if (fbx.animations.length > 0) {
-          const idleClip = stabilizeMixamoClip(fbx.animations[0]);
+          const idleClip = retargetMixamoClip(fbx.animations[0], fbx);
           const idleAction = mixer.clipAction(idleClip);
           idleAction.setLoop(THREE.LoopRepeat, Infinity);
           actions.idle = idleAction;
@@ -1379,8 +1428,9 @@ export default function SpaceScene() {
         }
 
         if (!prefersReduced) {
-          loadExtraClip("/models/astronaut-talking.fbx?v=4", "talking");
-          loadExtraClip("/models/astronaut-turn.fbx?v=4", "turn");
+          loadExtraClip("/models/astronaut-point.fbx?v=5", "point", fbx);
+          loadExtraClip("/models/astronaut-talking.fbx?v=5", "talking", fbx);
+          loadExtraClip("/models/astronaut-turn.fbx?v=5", "turn", fbx);
         } else {
           entryScale = 1;
           entrySpin = 0;
@@ -1499,10 +1549,9 @@ export default function SpaceScene() {
       }
       state.settleImpulse *= Math.exp(-3.8 * dt);
 
-      // Drive Mixamo clip transitions cleanly from dock state
       const desiredClip = resolveDesiredClip(state.lastDock, dockDwellTime);
       if (desiredClip !== activeClipKey) {
-        fadeToClip(desiredClip, target.inTransit ? 0.38 : 0.6);
+        fadeToClip(desiredClip, target.inTransit ? 0.38 : 0.55);
       }
 
       const prevX = state.x;
@@ -1524,13 +1573,18 @@ export default function SpaceScene() {
       const relPtrX = THREE.MathUtils.clamp(pointer.smoothX - astroScreenX, -1.2, 1.2);
       const relPtrY = THREE.MathUtils.clamp(pointer.smoothY - astroScreenY, -1.2, 1.2);
 
-      const desiredBodyGazeYaw = target.bodyGazeYaw + relPtrX * 0.16 * pointer.attention;
+      // Keep pointer influence gentler on pointing sections so his hand stays aimed at the heading
+      const ptrYawScale =
+        state.lastDock === "systems" || state.lastDock === "stack" || state.lastDock === "experience"
+          ? 0.08
+          : 0.16;
+      const desiredBodyGazeYaw = target.bodyGazeYaw + relPtrX * ptrYawScale * pointer.attention;
       state.bodyGazeYaw += (desiredBodyGazeYaw - state.bodyGazeYaw) * bodyDamp;
 
       const bankRoll = THREE.MathUtils.clamp(-vx * 0.042, -0.2, 0.2);
       const bankPitch = THREE.MathUtils.clamp(-vy * 0.022, -0.12, 0.12);
       state.roll += (target.roll + bankRoll - state.roll) * bodyDamp;
-      state.pitch += (target.pitch + bankPitch + relPtrY * 0.05 * pointer.attention - state.pitch) * bodyDamp;
+      state.pitch += (target.pitch + bankPitch + relPtrY * 0.045 * pointer.attention - state.pitch) * bodyDamp;
 
       if (modelReady) {
         const introDamp = 1 - Math.exp(-3.4 * dt);
@@ -1538,14 +1592,15 @@ export default function SpaceScene() {
         entrySpin += (0 - entrySpin) * introDamp;
       }
 
-      const bobY = Math.sin(time * 1.55) * 0.06;
-      const swayZ = Math.cos(time * 1.1) * 0.028;
+      const mobileMotionScale = window.innerWidth < 768 ? 0.55 : 1.0;
+      const bobY = Math.sin(time * 1.55) * 0.055 * mobileMotionScale;
+      const swayZ = Math.cos(time * 1.1) * 0.025 * mobileMotionScale;
       const spinLift = Math.sin(Math.min(Math.PI, Math.abs(themeSpin) * 0.5)) * 0.08;
-      const settleDip = -Math.sin(state.settleImpulse * Math.PI) * 0.038;
+      const settleDip = -Math.sin(state.settleImpulse * Math.PI) * 0.032 * mobileMotionScale;
 
       astroPivot.position.set(
-        state.x + pointer.smoothX * 0.04,
-        state.y + bobY + spinLift + settleDip - pointer.smoothY * 0.028,
+        state.x + pointer.smoothX * 0.035 * mobileMotionScale,
+        state.y + bobY + spinLift + settleDip - pointer.smoothY * 0.024 * mobileMotionScale,
         state.z
       );
       astroPivot.rotation.set(

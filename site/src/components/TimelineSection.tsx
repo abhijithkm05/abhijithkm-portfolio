@@ -5,28 +5,28 @@ export default function TimelineSection() {
   return (
     <section id="experience" className="reveal-section border-b border-line py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
-        <div className="grid items-center gap-8 pb-12 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-[96px_1fr] items-center gap-4 pb-10 sm:grid-cols-[144px_1fr] sm:gap-6 lg:grid-cols-12 lg:gap-10 lg:pb-12">
           <div
             data-astro-dock="experience"
             data-astro-yaw="0.16"
-            className="relative flex h-[200px] items-center justify-start sm:h-[240px] lg:col-span-5"
+            className="relative flex h-[126px] items-center justify-start sm:h-[168px] lg:col-span-5 lg:h-[240px]"
           >
             <span
               aria-hidden="true"
-              className="select-none font-mono text-7xl font-medium tabular text-ghost sm:text-8xl"
+              className="select-none font-mono text-5xl font-medium tabular text-ghost sm:text-7xl lg:text-8xl"
             >
               03
             </span>
           </div>
 
           <div className="min-w-0 lg:col-span-7">
-            <p className="font-mono text-xs tabular text-accent">
+            <p className="font-mono text-[11px] tabular text-accent sm:text-xs">
               Verified background (2015 to 2026)
             </p>
-            <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">
+            <h2 className="mt-1.5 max-w-xl text-xl font-semibold tracking-[-0.02em] text-ink sm:mt-2 sm:text-3xl lg:text-4xl">
               Experience and education
             </h2>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-ink-secondary sm:text-base">
+            <p className="mt-2 max-w-lg text-xs leading-relaxed text-ink-secondary sm:mt-3 sm:text-base">
               Enterprise Systems Engineer foundation at Infosys Limited, B.E. in Electronics and Instrumentation from SIT Tumakuru, and verified technical credentials.
             </p>
           </div>

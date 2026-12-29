@@ -33,7 +33,7 @@ export default function Footer() {
             data-astro-dock="footer"
             data-astro-yaw="0"
             data-astro-wave="true"
-            className="mt-4 h-[210px] w-full max-w-sm sm:h-[230px]"
+            className="mt-3 h-[148px] w-[168px] sm:mt-4 sm:h-[230px] sm:w-full sm:max-w-sm"
           />
         </div>
 

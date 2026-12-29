@@ -8,13 +8,23 @@ export default function Hero() {
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
         <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
           <div className="min-w-0 lg:pt-8">
-            <p className="reveal-hero font-mono text-xs text-ink-secondary">
-              {PROFILE.roleTitle} · {PROFILE.location}
-            </p>
+            <div className="grid grid-cols-[1fr_104px] items-center gap-3 sm:grid-cols-[1fr_144px] sm:gap-5 lg:block">
+              <div className="min-w-0">
+                <p className="reveal-hero font-mono text-[11px] text-ink-secondary sm:text-xs">
+                  {PROFILE.roleTitle} · {PROFILE.location}
+                </p>
 
-            <h1 className="reveal-hero mt-4 max-w-xl text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl sm:leading-[1.08]">
-              {PROFILE.headline}
-            </h1>
+                <h1 className="reveal-hero mt-3 max-w-xl text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-ink sm:mt-4 sm:text-4xl lg:text-5xl lg:leading-[1.08]">
+                  {PROFILE.headline}
+                </h1>
+              </div>
+
+              <div
+                data-astro-dock="hero"
+                data-astro-yaw="-0.12"
+                className="relative flex h-[126px] w-full items-center justify-center sm:h-[164px] lg:hidden"
+              />
+            </div>
 
             <p className="reveal-hero mt-5 max-w-lg text-base leading-relaxed text-ink-secondary">
               {PROFILE.subheadline}
@@ -61,7 +71,7 @@ export default function Hero() {
               data-astro-dock="hero"
               data-astro-yaw="-0.12"
               data-astro-wave="true"
-              className="relative flex h-[210px] w-full items-end justify-end sm:h-[240px]"
+              className="relative hidden h-[240px] w-full items-end justify-end lg:flex"
             >
               <span className="font-mono text-[11px] tabular text-ink-faint">
                 Scroll to follow orbit
