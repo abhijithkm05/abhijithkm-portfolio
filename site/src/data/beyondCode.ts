@@ -20,28 +20,4 @@ export const BEYOND_CODE_SLOTS: BeyondCodeSlot[] = [
     mediaType: "video",
     posterUrl: "/media/beyond-code/shadowlist-evergreen-poster.jpg",
   },
-  {
-    id: "CREATIVE_SLOT_02",
-    index: "02",
-    title: "Color study",
-    medium: "Color study",
-    mediaUrl: "",
-    mediaType: "placeholder",
-  },
-  {
-    id: "CREATIVE_SLOT_03",
-    index: "03",
-    title: "3D motion study",
-    medium: "3D motion",
-    mediaUrl: "",
-    mediaType: "placeholder",
-  },
-  {
-    id: "CREATIVE_SLOT_04",
-    index: "04",
-    title: "Lighting frame",
-    medium: "Visual frame",
-    mediaUrl: "",
-    mediaType: "placeholder",
-  },
 ];

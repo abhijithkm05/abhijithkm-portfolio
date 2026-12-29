@@ -31,11 +31,25 @@ export default function BeyondCodeSection() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          className={
+            BEYOND_CODE_SLOTS.length === 1
+              ? "mx-auto max-w-4xl"
+              : BEYOND_CODE_SLOTS.length === 2
+                ? "grid gap-6 sm:grid-cols-2"
+                : BEYOND_CODE_SLOTS.length === 3
+                  ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+                  : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          }
+        >
           {BEYOND_CODE_SLOTS.map((slot) => (
             <figure
               key={slot.id}
-              className="min-w-0 overflow-hidden rounded-[12px] border border-line-mid bg-surface/82 backdrop-blur-md"
+              className={
+                BEYOND_CODE_SLOTS.length === 1
+                  ? "min-w-0 overflow-hidden rounded-[16px] border border-line-mid bg-surface/85 shadow-2xl backdrop-blur-md"
+                  : "min-w-0 overflow-hidden rounded-[12px] border border-line-mid bg-surface/82 backdrop-blur-md"
+              }
             >
               {slot.mediaType === "video" && slot.mediaUrl ? (
                 <video
