@@ -2,21 +2,36 @@ import { BEYOND_CODE_SLOTS } from "../data/beyondCode";
 
 export default function BeyondCodeSection() {
   return (
-    <section id="beyond-code" className="reveal-section border-b border-line bg-canvas/50 py-16 backdrop-blur-[2px]">
+    <section id="beyond-code" className="reveal-section border-b border-line py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-6 sm:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs text-ink-muted">Off the clock</p>
-            <h2 className="mt-1.5 text-xl font-medium tracking-[-0.01em] text-ink">
+        <div className="grid grid-cols-[1fr_96px] items-center gap-4 pb-10 sm:grid-cols-[1fr_144px] sm:gap-6 lg:grid-cols-12 lg:gap-10 lg:pb-12">
+          <div className="min-w-0 lg:col-span-7">
+            <p className="font-mono text-[11px] text-accent sm:text-xs">
+              Off the clock
+            </p>
+            <h2 className="mt-1.5 max-w-xl text-xl font-semibold tracking-[-0.02em] text-ink sm:mt-2 sm:text-3xl lg:text-4xl">
               Beyond code
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-secondary">
+            <p className="mt-2 max-w-lg text-xs leading-relaxed text-ink-secondary sm:mt-3 sm:text-base">
               Outside software engineering, I spend time on personal 4K video editing, color grading, and 3D motion studies.
             </p>
           </div>
+
+          <div
+            data-astro-dock="beyond"
+            data-astro-yaw="-0.16"
+            className="relative flex h-[126px] items-center justify-end sm:h-[168px] lg:col-span-5 lg:h-[240px]"
+          >
+            <span
+              aria-hidden="true"
+              className="select-none font-mono text-5xl font-medium tabular text-ghost sm:text-7xl lg:text-8xl"
+            >
+              04
+            </span>
+          </div>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {BEYOND_CODE_SLOTS.map((slot) => (
             <figure
               key={slot.id}

@@ -292,11 +292,14 @@ function getSectionGazeIntent(
       // Left of 01 Systems: angle +47 deg right so Pointing Forward points directly at heading
       return { yaw: 0.82, pitch: 0.04 };
     case "stack":
-      // Right of 02 Stack: angle -47 deg left so Pointing Forward points directly at heading
-      return { yaw: -0.82, pitch: 0.04 };
+      // Right of 02 Stack: angle -30 deg left with two-handed Talking gesture toward heading
+      return { yaw: -0.52, pitch: 0.05 };
     case "experience":
       // Left of 03 Experience: angle +47 deg right so Pointing Forward points directly at heading
       return { yaw: 0.82, pitch: 0.04 };
+    case "beyond":
+      // Right of 04 Beyond code: angle -30 deg left with two-handed Talking gesture toward heading
+      return { yaw: -0.52, pitch: 0.05 };
     case "footer":
       // Centered finale: face visitor warmly while presenting CTA
       return { yaw: 0.0, pitch: -0.04 };
@@ -973,9 +976,10 @@ export default function SpaceScene() {
         case "hero":
           return dwellSec < 3.4 && actions.turn ? "turn" : "idle";
         case "systems":
-        case "stack":
         case "experience":
           return actions.point ? "point" : actions.talking ? "talking" : "idle";
+        case "stack":
+        case "beyond":
         case "footer":
           return actions.talking ? "talking" : "idle";
         default:
@@ -1575,7 +1579,10 @@ export default function SpaceScene() {
 
       // Keep pointer influence gentler on pointing sections so his hand stays aimed at the heading
       const ptrYawScale =
-        state.lastDock === "systems" || state.lastDock === "stack" || state.lastDock === "experience"
+        state.lastDock === "systems" ||
+        state.lastDock === "stack" ||
+        state.lastDock === "experience" ||
+        state.lastDock === "beyond"
           ? 0.08
           : 0.16;
       const desiredBodyGazeYaw = target.bodyGazeYaw + relPtrX * ptrYawScale * pointer.attention;
